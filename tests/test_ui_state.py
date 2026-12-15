@@ -39,7 +39,15 @@ def _make_fake_streamlit(selected_language="English", button_clicked=False):
     # Panels use @st.cache_resource at import time; make it a passthrough.
     fake.cache_resource = lambda func=None, **kwargs: func if func else (lambda f: f)
     # Display-only calls are no-ops in tests.
-    for name in ("header", "caption", "info", "subheader", "title", "set_page_config"):
+    for name in (
+        "header",
+        "caption",
+        "info",
+        "warning",
+        "subheader",
+        "title",
+        "set_page_config",
+    ):
         setattr(fake, name, lambda *args, **kwargs: None)
     return fake
 
@@ -130,6 +138,20 @@ def test_new_conversation_button_does_nothing_when_not_clicked():
         sidebar = importlib.import_module("src.ui.sidebar")
         sidebar.render_new_conversation_button()
         assert fake.session_state["messages"] == existing
+    finally:
+        _restore_streamlit(original)
+
+
+def test_ai_status_warns_when_key_missing(monkeypatch):
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    fake = _make_fake_streamlit()
+    warnings = []
+    fake.warning = lambda message, **kwargs: warnings.append(message)
+    original = _use_fake_streamlit(fake)
+    try:
+        sidebar = importlib.import_module("src.ui.sidebar")
+        sidebar.render_ai_status()
+        assert warnings and "GOOGLE_API_KEY" in warnings[0]
     finally:
         _restore_streamlit(original)
 

@@ -14,7 +14,7 @@ import uuid
 
 import streamlit as st
 
-from src import config
+from src import config, llm
 
 
 def init_session_state() -> None:
@@ -33,7 +33,20 @@ def render_sidebar() -> None:
         st.header("Settings")
         render_language_selector()
         render_new_conversation_button()
+        render_ai_status()
         st.caption("Student Mentor AI — English / Roman Urdu")
+
+
+def render_ai_status() -> None:
+    """Show which model is active and warn if the API key is missing.
+
+    The key itself is never displayed.
+    """
+    st.caption(f"Model: {config.MODEL_ID}")
+    try:
+        llm.get_api_key()
+    except llm.MissingAPIKeyError:
+        st.warning("AI features need GOOGLE_API_KEY in .env.")
 
 
 def render_language_selector() -> None:

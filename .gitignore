@@ -9,3 +9,5 @@ __pycache__/
 
 # Local student data (learner progress, not source code)
 data/progress.json
+data/progress.json.corrupt
+data/progress-*.tmp

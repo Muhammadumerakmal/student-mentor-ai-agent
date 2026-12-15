@@ -20,8 +20,12 @@ TEMPERATURE = 0.3
 
 # --- Retry policy (transient 503 / UNAVAILABLE errors) ----------------------
 RETRY_MAX_ATTEMPTS = 5
-# Delays grow exponentially: 1s, 2s, 4s, 8s, ... (see src/llm.py in Milestone 3).
+# Delays grow exponentially: 1s, 2s, 4s, 8s, ... (see src/llm.py).
 RETRY_BASE_DELAY_SECONDS = 1.0
+
+# Maximum time (seconds) to wait for one Gemini request before failing,
+# so a hung request cannot freeze the UI.
+REQUEST_TIMEOUT_SECONDS = 60
 
 # --- Local storage ----------------------------------------------------------
 # PROJECT_ROOT points at the folder that contains this "src" package.

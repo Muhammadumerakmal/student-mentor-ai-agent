@@ -63,3 +63,17 @@ def test_friendly_message_for_busy_service():
 def test_friendly_message_for_unknown_error_is_generic():
     message = llm.friendly_error_message(ValueError("weird"))
     assert "went wrong" in message.lower()
+
+
+def test_friendly_message_for_quota_is_specific():
+    message = llm.friendly_error_message(
+        RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
+    )
+    assert "quota" in message.lower()
+
+
+def test_friendly_message_for_recursion_limit():
+    message = llm.friendly_error_message(
+        RuntimeError("GraphRecursionError: recursion limit reached")
+    )
+    assert "rephrase" in message.lower() or "steps" in message.lower()

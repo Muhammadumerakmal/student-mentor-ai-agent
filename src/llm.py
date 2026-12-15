@@ -40,6 +40,10 @@ def get_model():
         f"google_genai:{config.MODEL_ID}",
         api_key=get_api_key(),
         temperature=config.TEMPERATURE,
+        # Fail instead of hanging, and let our own retry helper decide how
+        # many attempts to make (avoids multiplying retries).
+        timeout=config.REQUEST_TIMEOUT_SECONDS,
+        max_retries=0,
     )
 
 
@@ -64,6 +68,20 @@ def friendly_error_message(error: Exception) -> str:
     """Turn an exception into a short, safe message for the UI."""
     if isinstance(error, MissingAPIKeyError):
         return str(error)
+
+    text = str(error).lower()
+
+    # Daily free-tier quota is exhausted: retrying will not help today.
+    if "quota" in text or "resource_exhausted" in text:
+        return (
+            "The AI quota is used up right now. Please try again later, or set "
+            "GEMINI_MODEL_ID in .env to another model."
+        )
+
+    # The agent hit its tool-call/step limit.
+    if "recursion" in text:
+        return "The assistant took too many steps. Please rephrase your question."
+
     if is_retryable(error):
         return "The AI service is busy right now. Please try again in a moment."
     return "Something went wrong while contacting the AI. Please try again."

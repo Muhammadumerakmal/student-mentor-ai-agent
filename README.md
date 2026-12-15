@@ -131,6 +131,10 @@ The default is `gemini-3.5-flash-lite` (verified working). `gemini-3.5-flash` al
 
 ### 4. Run the app
 
+**Windows shortcut:** double-click `run_app.bat` (it creates the venv and installs
+dependencies the first time).
+
+Or manually:
 ```bash
 streamlit run app.py
 ```
@@ -138,6 +142,9 @@ Then open the URL Streamlit prints (usually http://localhost:8501).
 
 ### 5. Run the tests
 
+**Windows shortcut:** double-click `run_tests.bat`.
+
+Or manually:
 ```bash
 python -m pytest -q
 ```
