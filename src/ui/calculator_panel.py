@@ -8,10 +8,10 @@ from src.validation import validate_user_input
 
 def render() -> None:
     st.subheader("Calculator")
-    st.caption("Simple arithmetic only: + - * / // % ** and parentheses.")
+    st.caption("Type a math problem, like (12 + 8) * 3 / 4.")
 
     expression = st.text_input(
-        "Expression",
+        "Math problem",
         placeholder="e.g. (12 + 8) * 3 / 4",
     )
 

@@ -75,6 +75,7 @@ app.py  (Streamlit shell: sidebar + 5 tabs)
 | Dependency injection | `model`, `path`, `sleep_func` params | Makes tests offline and fast. |
 | Input validation | `src/validation.py` | Trim, reject empty, enforce `MAX_INPUT_CHARS` (2000). |
 | Error messaging | `src/llm.py` | `friendly_error_message` hides internals, no key leakage. |
+| Plain-language UI | `src/ui/*`, `src/llm.py` | Students see no jargon: no model names, keys, `.env`, or raw IDs. |
 
 ---
 
@@ -95,7 +96,7 @@ app.py  (Streamlit shell: sidebar + 5 tabs)
 `topic → generate_quiz (structured Quiz, retry once) → radios → score_quiz (pure) → progress.save_quiz_result (atomic) → Progress tab`.
 
 ### Planner
-`goal + days → generate_plan (StudyPlanDraft) → _to_study_plan (stable IDs) → checkboxes → progress.mark_task_complete (dedup + atomic)`.
+`goal + days → generate_plan (StudyPlanDraft) → _to_study_plan (stable IDs) → checkboxes → progress.mark_task_complete(..., title=task.title) (dedup + atomic)`. The saved title is what the Progress tab shows.
 
 ### New conversation
 `sidebar button → messages = [] and thread_id = uuid4()` → next answer starts with empty memory (AC-6).
@@ -115,7 +116,7 @@ app.py  (Streamlit shell: sidebar + 5 tabs)
 {
   "version": 1,
   "quiz_results": [{"topic": "...", "score": 4, "total": 5, "timestamp": "…Z"}],
-  "completed_tasks": [{"plan_id": "...", "task_id": "...", "completed_at": "…Z"}]
+  "completed_tasks": [{"plan_id": "...", "task_id": "...", "title": "Read chapter 1", "completed_at": "…Z"}]
 }
 ```
 Never stores mentor chat history (AC-13).
@@ -151,7 +152,7 @@ Never stores mentor chat history (AC-13).
 
 ## 9. Testing strategy
 
-- **86 tests**, all offline; no Gemini key needed.
+- **87 tests**, all offline; no Gemini key needed.
 - Pure logic (calculator, scoring, models, validation, progress) tested directly.
 - LLM paths tested with **fakes** (`FakeModel`, `FakeStructured`, `FlakyRunnable`) + injected `sleep_func` and `tmp_path`.
 - Graph memory/language/streaming tested with a fake model and `InMemorySaver`.
@@ -176,6 +177,8 @@ Never stores mentor chat history (AC-13).
 | Dependency injection | Offline tests, no cost | Slightly more parameters |
 | Single profile, no auth | Local single-user scope | Not multi-user |
 | Model default `gemini-3.5-flash-lite` | `3.5-flash` free quota is tiny (429) | Smaller model, temperature ignored |
+| Plain-language UI copy | Students are not developers | Slightly less debugging info on screen |
+| Store completed-task title | Progress shows readable names, not IDs | Tiny extra data per row |
 
 ---
 
@@ -235,6 +238,9 @@ A: Writes go to a temp file then `os.replace` (atomic). A corrupt file is backed
 **Q: Why does the planner use a draft model?**
 A: The LLM should not invent IDs. It returns titles/days; the app creates stable `plan_id`/`task_id` so completion can be recorded reliably.
 
+**Q: Why does the web UI avoid technical terms?**
+A: Students are not developers. The screen uses plain language ("Math problem", "AI assistant: ready", "The AI has reached its daily limit"). Technical detail lives only in the README and code, not in front of the user.
+
 **Q: What are the biggest limitations?**
 A: Single-user local only; short-term memory; no auth; quiz length fixed at 5; chat streaming doesn't retry mid-stream; free-tier quota can be exhausted.
 
@@ -275,7 +281,7 @@ A: Persistent checkpointer (SQLite/Postgres) for memory; a real DB for progress;
 6. Quiz tab: generate, answer, submit → score; open **Progress** → it's saved.
 7. Planner tab: create a plan, tick a task → Progress updates.
 8. **New conversation** → previously discussed context is gone.
-9. `run_tests.bat` → **86 passed**.
+9. `run_tests.bat` → **87 passed**.
 
 ---
 
@@ -287,5 +293,6 @@ A: Persistent checkpointer (SQLite/Postgres) for memory; a real DB for progress;
 - Chat streaming doesn't auto-retry mid-stream.
 - Free-tier Gemini quota can be exhausted (`429`); switch `GEMINI_MODEL_ID` or wait.
 - `gemini-3.5-flash-lite` ignores the temperature setting.
+- The UI hides technical details on purpose; setup guidance lives in `README.md`, not on screen.
 
 > Use `docs/LEARNING_GUIDE.md` for the deep, teach-yourself version of every concept above.

@@ -92,15 +92,26 @@ def save_quiz_result(topic: str, score: int, total: int, path=None) -> dict:
     return data
 
 
-def mark_task_complete(plan_id: str, task_id: str, path=None) -> dict:
-    """Record a completed task once (duplicates are ignored)."""
+def mark_task_complete(
+    plan_id: str, task_id: str, path=None, title: str | None = None
+) -> dict:
+    """Record a completed task once (duplicates are ignored).
+
+    ``title`` is optional but recommended so the Progress view can show a
+    readable task name instead of an internal id.
+    """
     data = load(path)
     for item in data["completed_tasks"]:
         if item.get("plan_id") == plan_id and item.get("task_id") == task_id:
             return data
 
     data["completed_tasks"].append(
-        {"plan_id": plan_id, "task_id": task_id, "completed_at": _now()}
+        {
+            "plan_id": plan_id,
+            "task_id": task_id,
+            "title": title or "",
+            "completed_at": _now(),
+        }
     )
     save(data, path)
     return data

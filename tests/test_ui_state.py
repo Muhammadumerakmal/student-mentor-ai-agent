@@ -151,7 +151,7 @@ def test_ai_status_warns_when_key_missing(monkeypatch):
     try:
         sidebar = importlib.import_module("src.ui.sidebar")
         sidebar.render_ai_status()
-        assert warnings and "GOOGLE_API_KEY" in warnings[0]
+        assert warnings and "AI assistant" in warnings[0]
     finally:
         _restore_streamlit(original)
 

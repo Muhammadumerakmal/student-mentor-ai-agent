@@ -26,6 +26,13 @@ def test_mark_task_complete_is_idempotent(tmp_path):
     assert len(data["completed_tasks"]) == 1
 
 
+def test_completed_task_stores_readable_title(tmp_path):
+    path = tmp_path / "progress.json"
+    progress.mark_task_complete("p1", "t1", path, title="Read chapter 1")
+    row = progress.load(path)["completed_tasks"][0]
+    assert row["title"] == "Read chapter 1"
+
+
 def test_only_quiz_and_task_keys_are_stored(tmp_path):
     path = tmp_path / "progress.json"
     progress.save_quiz_result("x", 1, 1, path)

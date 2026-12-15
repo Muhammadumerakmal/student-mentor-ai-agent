@@ -69,7 +69,7 @@ def test_friendly_message_for_quota_is_specific():
     message = llm.friendly_error_message(
         RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
     )
-    assert "quota" in message.lower()
+    assert "limit" in message.lower()
 
 
 def test_friendly_message_for_recursion_limit():

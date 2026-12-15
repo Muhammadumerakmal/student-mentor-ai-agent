@@ -81,14 +81,14 @@ def _evaluate_node(node: ast.AST):
         if operator_type is ast.Pow and (
             abs(right) > MAX_POWER or abs(left) > MAX_ABS_OPERAND
         ):
-            raise CalculatorError("That exponent is too large.")
+            raise CalculatorError("That number is too big.")
 
         try:
             result = operation(left, right)
         except ZeroDivisionError as error:
             raise CalculatorError("Cannot divide by zero.") from error
         except OverflowError as error:
-            raise CalculatorError("That number is too large.") from error
+            raise CalculatorError("That number is too big.") from error
 
         if isinstance(result, complex):
             raise CalculatorError("The result is not a real number.")
@@ -121,4 +121,4 @@ def calculator_tool(expression: str) -> str:
     try:
         return format_result(safe_evaluate(expression))
     except CalculatorError as error:
-        return f"Calculator error: {error}"
+        return f"I couldn't calculate that: {error}"

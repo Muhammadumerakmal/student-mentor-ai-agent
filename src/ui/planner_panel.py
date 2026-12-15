@@ -37,7 +37,9 @@ def render() -> None:
             )
             if checked:
                 try:
-                    progress.mark_task_complete(plan.plan_id, task.task_id)
+                    progress.mark_task_complete(
+                        plan.plan_id, task.task_id, title=task.title
+                    )
                 except OSError:
                     st.warning("Could not save this task right now.")
 

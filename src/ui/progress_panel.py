@@ -28,7 +28,7 @@ def render() -> None:
                 {
                     "Topic": row.get("topic", "?"),
                     "Score": f"{row.get('score', 0)} / {row.get('total', 0)}",
-                    "When": row.get("timestamp", ""),
+                    "Date": row.get("timestamp", ""),
                 }
                 for row in quiz_results
             ]
@@ -41,9 +41,8 @@ def render() -> None:
         st.table(
             [
                 {
-                    "Plan": row.get("plan_id", "?"),
-                    "Task": row.get("task_id", "?"),
-                    "When": row.get("completed_at", ""),
+                    "Task": row.get("title") or "Study task",
+                    "Date": row.get("completed_at", ""),
                 }
                 for row in completed_tasks
             ]

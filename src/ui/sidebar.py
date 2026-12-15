@@ -38,15 +38,12 @@ def render_sidebar() -> None:
 
 
 def render_ai_status() -> None:
-    """Show which model is active and warn if the API key is missing.
-
-    The key itself is never displayed.
-    """
-    st.caption(f"Model: {config.MODEL_ID}")
+    """Show a plain-language status; never show keys or model names."""
     try:
         llm.get_api_key()
+        st.caption("AI assistant: ready")
     except llm.MissingAPIKeyError:
-        st.warning("AI features need GOOGLE_API_KEY in .env.")
+        st.warning("The AI assistant isn't set up yet.")
 
 
 def render_language_selector() -> None:

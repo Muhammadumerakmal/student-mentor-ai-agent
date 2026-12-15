@@ -28,8 +28,8 @@ def get_api_key() -> str:
     key = os.getenv("GOOGLE_API_KEY")
     if not key:
         raise MissingAPIKeyError(
-            "No Gemini API key found. Add GOOGLE_API_KEY to your .env file "
-            "(copy .env.example as a starting point)."
+            "The AI assistant isn't set up yet. Please ask the person who "
+            "installed the app to finish setup."
         )
     return key
 
@@ -73,10 +73,7 @@ def friendly_error_message(error: Exception) -> str:
 
     # Daily free-tier quota is exhausted: retrying will not help today.
     if "quota" in text or "resource_exhausted" in text:
-        return (
-            "The AI quota is used up right now. Please try again later, or set "
-            "GEMINI_MODEL_ID in .env to another model."
-        )
+        return "The AI has reached its daily limit. Please try again later."
 
     # The agent hit its tool-call/step limit.
     if "recursion" in text:

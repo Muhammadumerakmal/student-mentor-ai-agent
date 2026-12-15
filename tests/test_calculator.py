@@ -81,7 +81,7 @@ def test_tool_returns_result_string():
 
 def test_tool_returns_error_string_instead_of_raising():
     result = calculator_tool.invoke({"expression": "12/0"})
-    assert "error" in result.lower()
+    assert "divide by zero" in result.lower()
 
 
 def test_module_never_uses_eval_or_exec():
