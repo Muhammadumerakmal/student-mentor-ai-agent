@@ -8,11 +8,12 @@ import os
 from pathlib import Path
 
 # --- Gemini model -----------------------------------------------------------
-# [OPEN] D-1: The default model ID is NOT verified yet. The existing prototype
-# scripts disagree (main.py uses "gemini-3.5-flash", main2.py uses
-# "gemini-3.5-flash-lite"). Set GEMINI_MODEL_ID in .env to override it without
-# touching code, and confirm the correct ID against the current Gemini docs.
-MODEL_ID = os.getenv("GEMINI_MODEL_ID", "gemini-3.5-flash")
+# D-1 (resolved 2026-12-15): verified live with the project key.
+# "gemini-3.5-flash" works but its free-tier daily quota (20 requests) is easy
+# to exhaust, and then every call returns 429. "gemini-3.5-flash-lite" has
+# separate quota and is the default here. Override with GEMINI_MODEL_ID in
+# .env if you want a different model (no code change needed).
+MODEL_ID = os.getenv("GEMINI_MODEL_ID", "gemini-3.5-flash-lite")
 
 # Lower temperature keeps tutor answers focused and repeatable.
 TEMPERATURE = 0.3

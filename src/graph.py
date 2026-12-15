@@ -77,6 +77,30 @@ def make_config(thread_id: str, language_name: str) -> dict:
     }
 
 
+def _text_from_content(content) -> str:
+    """Return plain text from a message's ``content``.
+
+    Older models return a plain string. Newer Gemini models return a list of
+    content blocks such as ``[{"type": "text", "text": "Hi!"}]``. Handle both
+    so answers are never silently dropped.
+    """
+    if isinstance(content, str):
+        return content
+
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                text = block.get("text")
+                if isinstance(text, str):
+                    parts.append(text)
+        return "".join(parts)
+
+    return ""
+
+
 def stream_reply(
     graph, user_message: str, thread_id: str, language_name: str
 ) -> Iterator[str]:
@@ -90,9 +114,9 @@ def stream_reply(
         # Only show text from the agent node, never raw tool output.
         if metadata.get("langgraph_node") != "agent":
             continue
-        content = getattr(chunk, "content", "")
-        if isinstance(content, str) and content:
-            yield content
+        text = _text_from_content(getattr(chunk, "content", ""))
+        if text:
+            yield text
 
 
 def reply(graph, user_message: str, thread_id: str, language_name: str) -> str:
@@ -100,4 +124,4 @@ def reply(graph, user_message: str, thread_id: str, language_name: str) -> str:
     config = make_config(thread_id, language_name)
     inputs = {"messages": [("human", user_message)], "language": language_name}
     result = graph.invoke(inputs, config)
-    return result["messages"][-1].content
+    return _text_from_content(result["messages"][-1].content)

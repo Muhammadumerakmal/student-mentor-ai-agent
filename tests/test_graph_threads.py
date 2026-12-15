@@ -117,3 +117,27 @@ def test_build_graph_without_api_key_raises(monkeypatch):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     with pytest.raises(llm.MissingAPIKeyError):
         graph_module.build_graph()
+
+
+def test_stream_reply_handles_content_block_lists():
+    class BlockStreamGraph:
+        def stream(self, inputs, config, stream_mode):
+            yield _Chunk(
+                [{"type": "text", "text": "Hi"}, {"type": "text", "text": "!"}]
+            ), {"langgraph_node": "agent"}
+            yield _Chunk([{"type": "text", "text": "tool"}]), {"langgraph_node": "tools"}
+
+    text = "".join(
+        graph_module.stream_reply(BlockStreamGraph(), "hi", "t", "English")
+    )
+    assert text == "Hi!"
+
+
+def test_reply_extracts_text_from_content_blocks():
+    class BlockGraph:
+        def invoke(self, inputs, config):
+            return {
+                "messages": [AIMessage(content=[{"type": "text", "text": "Hello"}])]
+            }
+
+    assert graph_module.reply(BlockGraph(), "hi", "t", "English") == "Hello"

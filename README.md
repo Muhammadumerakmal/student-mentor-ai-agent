@@ -123,8 +123,9 @@ GOOGLE_API_KEY=your_google_api_key_here
 
 Optional — override the Gemini model without editing code:
 ```env
-GEMINI_MODEL_ID=gemini-3.5-flash
+GEMINI_MODEL_ID=gemini-3.5-flash-lite
 ```
+The default is `gemini-3.5-flash-lite` (verified working). `gemini-3.5-flash` also works but has a small free-tier daily quota.
 
 > The real `.env` is git-ignored. Never commit it or paste the key anywhere public.
 
@@ -162,7 +163,8 @@ Progress is stored in `data/progress.json`. Delete that file to reset progress.
 | Problem | Cause | Solution |
 |---|---|---|
 | “No Gemini API key found” | `.env` missing or empty | Create `.env` from `.env.example` and set `GOOGLE_API_KEY`. |
-| “The AI service is busy right now” | Gemini `503`/rate limit | Wait and retry; the app already retries with backoff. |
+| “The AI service is busy right now” (occasional) | Gemini `503` / temporary outage | Wait and retry; the app retries with backoff automatically. |
+| Same message, persistent | Free-tier daily quota used up (`429`, 20 requests/day) | Wait for the reset time shown in the API error, set `GEMINI_MODEL_ID` to a model with quota (e.g. `gemini-3.5-flash-lite`), or enable billing. |
 | Model not found / 404 | Invalid `MODEL_ID` | Set `GEMINI_MODEL_ID` in `.env` to a valid model for your key. |
 | `streamlit: command not found` | Venv not active | Activate `.venv`, then `pip install -r requirements.txt`. |
 | `No module named pytest` | Venv not active / not installed | Activate `.venv` and install requirements. |
@@ -176,7 +178,8 @@ Progress is stored in `data/progress.json`. Delete that file to reset progress.
 
 ## Limitations
 
-- The default Gemini model id (D-1) could not be verified without a live key; override it with `GEMINI_MODEL_ID` if needed.
+- The default model is `gemini-3.5-flash-lite` (D-1 resolved 2026-12-15, verified live). `gemini-3.5-flash` works too, but its free-tier quota (20 requests/day) is easy to exhaust and shows as "AI service is busy". Override with `GEMINI_MODEL_ID` if needed.
+- `gemini-3.5-flash-lite` ignores the `temperature` setting (fixed sampling defaults); harmless.
 - Chat streaming does not automatically retry mid-stream; quiz/plan generation does retry with backoff.
 - Memory is short-term only and disappears when the app restarts (by design).
 - Single user, local machine only.
