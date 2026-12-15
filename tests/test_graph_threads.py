@@ -1,0 +1,119 @@
+"""LangGraph memory, language injection, and streaming tests. Offline only."""
+
+import pytest
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
+
+from src import graph as graph_module
+from src import llm
+from src.tools.calculator import calculator_tool
+
+
+class EchoModel:
+    """Fake model that reports how many messages it received."""
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        return AIMessage(content=f"n={len(messages)}")
+
+
+class CapturingModel:
+    def __init__(self):
+        self.last = None
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        self.last = messages
+        return AIMessage(content="ok")
+
+
+class RecordingModel:
+    def __init__(self):
+        self.bound = None
+
+    def bind_tools(self, tools):
+        self.bound = tools
+        return self
+
+    def invoke(self, messages):
+        return AIMessage(content="ok")
+
+
+def _graph(model):
+    return graph_module.build_graph(
+        model=model,
+        tools=[calculator_tool],
+        checkpointer=InMemorySaver(),
+    )
+
+
+def test_threads_are_isolated():
+    mentor = _graph(EchoModel())
+    config_a = {"configurable": {"thread_id": "a"}}
+    config_b = {"configurable": {"thread_id": "b"}}
+
+    first = mentor.invoke(
+        {"messages": [("human", "hi")], "language": "English"}, config_a
+    )["messages"][-1].content
+    second = mentor.invoke(
+        {"messages": [("human", "again")], "language": "English"}, config_a
+    )["messages"][-1].content
+    other = mentor.invoke(
+        {"messages": [("human", "new")], "language": "English"}, config_b
+    )["messages"][-1].content
+
+    assert first == "n=2"
+    assert second == "n=4"  # thread "a" remembered the first exchange
+    assert other == "n=2"  # thread "b" started fresh
+
+
+def test_language_instruction_is_injected_per_call():
+    model = CapturingModel()
+    mentor = _graph(model)
+    mentor.invoke(
+        {"messages": [("human", "hi")], "language": "Roman Urdu"},
+        {"configurable": {"thread_id": "x"}},
+    )
+    system_text = model.last[0][1]
+    assert "Roman Urdu" in system_text
+
+
+def test_calculator_tool_is_bound_to_the_model():
+    model = RecordingModel()
+    graph_module.build_graph(model=model)
+    assert calculator_tool in model.bound
+
+
+def test_make_config_has_thread_id_and_recursion_limit():
+    config = graph_module.make_config("thread-1", "English")
+    assert config["configurable"]["thread_id"] == "thread-1"
+    assert config["recursion_limit"] > 0
+
+
+class _Chunk:
+    def __init__(self, content):
+        self.content = content
+
+
+class FakeStreamGraph:
+    def stream(self, inputs, config, stream_mode):
+        yield _Chunk("Hel"), {"langgraph_node": "agent"}
+        yield _Chunk("lo"), {"langgraph_node": "agent"}
+        yield _Chunk("TOOL-OUTPUT"), {"langgraph_node": "tools"}
+
+
+def test_stream_reply_only_yields_agent_text():
+    text = "".join(
+        graph_module.stream_reply(FakeStreamGraph(), "hi", "t", "English")
+    )
+    assert text == "Hello"
+
+
+def test_build_graph_without_api_key_raises(monkeypatch):
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    with pytest.raises(llm.MissingAPIKeyError):
+        graph_module.build_graph()

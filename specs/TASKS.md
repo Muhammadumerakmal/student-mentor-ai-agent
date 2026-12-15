@@ -1,6 +1,6 @@
 # TASKS: Student Mentor AI
 
-**Status:** Draft — awaiting human approval
+**Status:** Complete — all milestones implemented (live-Gemini checks pending an API key)
 **Date:** 2026-12-15
 **Derived from:** `specs/SPEC.md`, `specs/PLAN.md`, `specs/ARCHITECTURE.md` (all approved)
 **Scope:** Implementation tasks only. No application code in this document.
@@ -20,6 +20,29 @@ The milestones are numbered as requested. **One task, `T9.1` (progress store), i
 `M1 → M2 → M3 → M4 → M5 → M6 → T9.1 → M7 → M8 → T9.2 → M10`
 
 Everything follows the approved architecture. No new features are introduced.
+
+## Implementation progress
+
+| Milestone | Tasks | Status |
+|---|---|---|
+| M1 — Project setup and configuration | T1.1–T1.5 | ✅ Complete |
+| M2 — Streamlit interface | T2.1–T2.4 | ✅ Complete |
+| M3 — Gemini integration and AI Mentor | T3.1–T3.4 | ✅ Complete |
+| M4 — English and Roman Urdu support | T4.1–T4.2 | ✅ Complete |
+| M5 — LangGraph conversation memory | T5.1–T5.2 | ✅ Complete |
+| M6 — Calculator panel and agent tool | T6.1–T6.4 | ✅ Complete |
+| M7 — Quiz generation and scoring | T7.1–T7.5 | ✅ Complete |
+| M8 — Study planner | T8.1–T8.4 | ✅ Complete |
+| M9 — JSON progress tracking | T9.1–T9.2 | ✅ Complete |
+| M10 — Error handling and final testing | T10.1–T10.6 | ✅ Complete |
+
+Milestone notes:
+- **M1:** `streamlit==1.68.0` and `pytest==9.2.0` installed from `requirements.txt`; offline suite green.
+- **M2:** page shell, sidebar (manual language selector + New conversation), five tab panels; headless `AppTest` smoke test passes.
+- **M3–M5:** Gemini client with 503 backoff; streamed chat UI; manual language injection; LangGraph agent with `InMemorySaver`; New conversation resets the thread id.
+- **M6–M9:** safe AST calculator (panel + LangChain tool); quiz generation (Pydantic) and deterministic scoring; study planner; atomic JSON progress.
+- **M10:** shared input validation, friendly error messages, secret-hygiene check, full offline suite green.
+- **Live verification:** ACs that require real Gemini replies (AC-2/3/4/9/10/12 live output) were **not** exercised in this session — no API call was made. Offline and mocked tests cover the logic; see the final handover report.
 
 ---
 

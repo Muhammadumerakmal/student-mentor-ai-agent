@@ -1,0 +1,39 @@
+"""Central configuration for Student Mentor AI.
+
+Every model name, path, and tunable value lives here so it can be changed in
+one place. Other modules import these constants instead of hard-coding values.
+"""
+
+import os
+from pathlib import Path
+
+# --- Gemini model -----------------------------------------------------------
+# [OPEN] D-1: The default model ID is NOT verified yet. The existing prototype
+# scripts disagree (main.py uses "gemini-3.5-flash", main2.py uses
+# "gemini-3.5-flash-lite"). Set GEMINI_MODEL_ID in .env to override it without
+# touching code, and confirm the correct ID against the current Gemini docs.
+MODEL_ID = os.getenv("GEMINI_MODEL_ID", "gemini-3.5-flash")
+
+# Lower temperature keeps tutor answers focused and repeatable.
+TEMPERATURE = 0.3
+
+# --- Retry policy (transient 503 / UNAVAILABLE errors) ----------------------
+RETRY_MAX_ATTEMPTS = 5
+# Delays grow exponentially: 1s, 2s, 4s, 8s, ... (see src/llm.py in Milestone 3).
+RETRY_BASE_DELAY_SECONDS = 1.0
+
+# --- Local storage ----------------------------------------------------------
+# PROJECT_ROOT points at the folder that contains this "src" package.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = PROJECT_ROOT / "data"
+PROGRESS_FILE = DATA_DIR / "progress.json"
+
+# --- Languages --------------------------------------------------------------
+# Only these two languages are supported. The user picks one manually;
+# there is no automatic detection.
+SUPPORTED_LANGUAGES = ["English", "Roman Urdu"]
+DEFAULT_LANGUAGE = "English"
+
+# --- Input validation -------------------------------------------------------
+# User messages longer than this are rejected before any LLM call.
+MAX_INPUT_CHARS = 2000

@@ -1,3 +1,11 @@
 .env
 
 .venv
+
+# Python bytecode / test caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local student data (learner progress, not source code)
+data/progress.json

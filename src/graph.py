@@ -1,0 +1,103 @@
+"""LangGraph mentor agent: Gemini + calculator tool + short-term memory.
+
+The graph has two nodes:
+- ``agent``  — asks Gemini, with the calculator tool available;
+- ``tools``  — runs the calculator when Gemini asks for it.
+
+An ``InMemorySaver`` checkpointer keeps the conversation for the current
+``thread_id``. A new conversation should use a new thread id. Nothing is
+persisted to disk, so memory disappears when the app restarts.
+"""
+
+from __future__ import annotations
+
+from typing import Iterator
+
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
+
+from src import language as language_module
+from src import llm
+from src.tools.calculator import calculator_tool
+
+
+class MentorState(MessagesState):
+    """Conversation messages plus the language chosen for the current turn."""
+
+    language: str = "English"
+
+
+def _make_agent_node(model_with_tools):
+    """Return the node that calls the model each turn."""
+
+    def agent_node(state: MentorState):
+        instruction = language_module.instruction_for(
+            state.get("language", "English")
+        )
+        # The system instruction is added for THIS call only; it is not stored
+        # in the conversation history.
+        messages = [("system", instruction), *state["messages"]]
+        response = model_with_tools.invoke(messages)
+        return {"messages": [response]}
+
+    return agent_node
+
+
+def build_graph(model=None, tools=None, checkpointer=None):
+    """Build and compile the mentor graph.
+
+    Parameters are injectable so tests can pass a fake model and an
+    ``InMemorySaver`` without needing a real API key.
+    """
+    model = model or llm.get_model()
+    if tools is None:
+        tools = [calculator_tool]
+
+    model_with_tools = model.bind_tools(tools)
+
+    builder = StateGraph(MentorState)
+    builder.add_node("agent", _make_agent_node(model_with_tools))
+    builder.add_node("tools", ToolNode(tools))
+
+    builder.add_edge(START, "agent")
+    builder.add_conditional_edges(
+        "agent", tools_condition, {"tools": "tools", END: END}
+    )
+    builder.add_edge("tools", "agent")
+
+    return builder.compile(checkpointer=checkpointer or InMemorySaver())
+
+
+def make_config(thread_id: str, language_name: str) -> dict:
+    """Build the per-turn config. ``recursion_limit`` bounds tool-call loops."""
+    return {
+        "configurable": {"thread_id": thread_id, "language": language_name},
+        "recursion_limit": 12,
+    }
+
+
+def stream_reply(
+    graph, user_message: str, thread_id: str, language_name: str
+) -> Iterator[str]:
+    """Yield answer tokens for one user message."""
+    config = make_config(thread_id, language_name)
+    inputs = {"messages": [("human", user_message)], "language": language_name}
+
+    for chunk, metadata in graph.stream(
+        inputs, config, stream_mode="messages"
+    ):
+        # Only show text from the agent node, never raw tool output.
+        if metadata.get("langgraph_node") != "agent":
+            continue
+        content = getattr(chunk, "content", "")
+        if isinstance(content, str) and content:
+            yield content
+
+
+def reply(graph, user_message: str, thread_id: str, language_name: str) -> str:
+    """Non-streaming answer (useful for tests and simple fallbacks)."""
+    config = make_config(thread_id, language_name)
+    inputs = {"messages": [("human", user_message)], "language": language_name}
+    result = graph.invoke(inputs, config)
+    return result["messages"][-1].content
