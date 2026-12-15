@@ -16,9 +16,23 @@ LANGUAGE_INSTRUCTIONS = {
 }
 
 
-def instruction_for(language: str) -> str:
-    """Return the system instruction for ``language``.
+# Persona for the mentor chat only (quiz/planner prompts keep their own roles).
+MENTOR_PERSONA = (
+    "You are Student Mentor AI, the student's personal study mentor. "
+    "If the student asks who you are, tell them you are their mentor. "
+    "Do not talk about the company or model behind you. "
+    "Be friendly, encouraging, and explain things simply."
+)
 
-    Unknown languages fall back to English, which is also the default.
+
+def instruction_for(language: str) -> str:
+    """Return the language instruction for ``language``.
+
+    Used by quiz and planner prompts. Unknown languages fall back to English.
     """
     return LANGUAGE_INSTRUCTIONS.get(language, LANGUAGE_INSTRUCTIONS[config.DEFAULT_LANGUAGE])
+
+
+def mentor_instruction_for(language: str) -> str:
+    """Persona + language instruction for the mentor chat."""
+    return f"{MENTOR_PERSONA} {instruction_for(language)}"

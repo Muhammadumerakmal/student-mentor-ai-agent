@@ -32,7 +32,7 @@ def _make_agent_node(model_with_tools):
     """Return the node that calls the model each turn."""
 
     def agent_node(state: MentorState):
-        instruction = language_module.instruction_for(
+        instruction = language_module.mentor_instruction_for(
             state.get("language", "English")
         )
         # The system instruction is added for THIS call only; it is not stored

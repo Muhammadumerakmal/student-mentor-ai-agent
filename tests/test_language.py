@@ -18,3 +18,14 @@ def test_instructions_are_distinct():
 
 def test_unknown_language_falls_back_to_english():
     assert language.instruction_for("French") == language.instruction_for("English")
+
+
+def test_mentor_instruction_includes_persona_and_language():
+    text = language.mentor_instruction_for("Roman Urdu")
+    assert "mentor" in text.lower()
+    assert "Roman Urdu" in text
+
+
+def test_mentor_instruction_tells_it_not_to_name_the_company():
+    text = language.mentor_instruction_for("English").lower()
+    assert "company" in text or "model behind" in text

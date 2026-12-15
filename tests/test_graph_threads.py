@@ -80,6 +80,7 @@ def test_language_instruction_is_injected_per_call():
     )
     system_text = model.last[0][1]
     assert "Roman Urdu" in system_text
+    assert "mentor" in system_text.lower()
 
 
 def test_calculator_tool_is_bound_to_the_model():
