@@ -24,6 +24,7 @@ This project was built with Spec-Driven Development. The source of truth lives i
 | Progress tracking | Quiz scores and completed tasks saved to a local JSON file. |
 | Short-term memory | LangGraph `InMemorySaver` checkpointer, scoped to the current conversation. |
 | Error handling | Friendly messages for missing keys, rate limits, timeouts, and invalid input. |
+| Automatic model fallback | If the chosen model is busy (503) or out of quota (429), the app silently tries the next model. |
 | Offline tests | The whole test suite runs without a Gemini API key. |
 
 **Not included (by design):** login/auth, multiple profiles, automatic language detection, cloud database, RAG/vector store, deployment.
@@ -170,7 +171,7 @@ Progress is stored in `data/progress.json`. Delete that file to reset progress.
 | Problem | Cause | Solution |
 |---|---|---|
 | “No Gemini API key found” | `.env` missing or empty | Create `.env` from `.env.example` and set `GOOGLE_API_KEY`. |
-| “The AI service is busy right now” (occasional) | Gemini `503` / temporary outage | Wait and retry; the app retries with backoff automatically. |
+| “The AI service is busy right now” (occasional) | Every configured model is briefly busy/offline | Wait a moment and retry; the app auto-retries and switches models. |
 | Same message, persistent | Free-tier daily quota used up (`429`, 20 requests/day) | Wait for the reset time shown in the API error, set `GEMINI_MODEL_ID` to a model with quota (e.g. `gemini-3.5-flash-lite`), or enable billing. |
 | Model not found / 404 | Invalid `MODEL_ID` | Set `GEMINI_MODEL_ID` in `.env` to a valid model for your key. |
 | `streamlit: command not found` | Venv not active | Activate `.venv`, then `pip install -r requirements.txt`. |

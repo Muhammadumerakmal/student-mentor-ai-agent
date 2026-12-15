@@ -40,14 +40,14 @@ def generate_plan(
     model=None,
 ) -> StudyPlan:
     """Generate and validate a study plan. Retries once on a bad response."""
-    model = model or llm.get_model()
-    structured = model.with_structured_output(StudyPlanDraft)
+    models = [model] if model is not None else llm.get_models()
+    runnables = [one.with_structured_output(StudyPlanDraft) for one in models]
     messages = build_plan_messages(goal, available_time, language_name)
 
     last_error: Exception | None = None
     for _ in range(GENERATION_ATTEMPTS):
         try:
-            draft = llm.invoke_with_retry(structured, messages)
+            draft = llm.invoke_with_fallback(runnables, messages)
             return _to_study_plan(draft)
         except Exception as error:  # retry validation/provider problems once
             last_error = error

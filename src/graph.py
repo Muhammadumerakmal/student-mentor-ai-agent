@@ -28,8 +28,13 @@ class MentorState(MessagesState):
     language: str = "English"
 
 
-def _make_agent_node(model_with_tools):
-    """Return the node that calls the model each turn."""
+def _make_agent_node(bound_models):
+    """Return the node that calls the model each turn.
+
+    Tries each model in order and falls back to the next one on a transient
+    error (for example a 503 or a quota error), so one busy model does not
+    break the chat.
+    """
 
     def agent_node(state: MentorState):
         instruction = language_module.mentor_instruction_for(
@@ -38,26 +43,36 @@ def _make_agent_node(model_with_tools):
         # The system instruction is added for THIS call only; it is not stored
         # in the conversation history.
         messages = [("system", instruction), *state["messages"]]
-        response = model_with_tools.invoke(messages)
-        return {"messages": [response]}
+
+        last_error = None
+        for bound_model in bound_models:
+            try:
+                return {"messages": [bound_model.invoke(messages)]}
+            except Exception as error:
+                last_error = error
+                if not llm.is_retryable(error):
+                    raise
+        raise last_error
 
     return agent_node
 
 
-def build_graph(model=None, tools=None, checkpointer=None):
+def build_graph(model=None, models=None, tools=None, checkpointer=None):
     """Build and compile the mentor graph.
 
-    Parameters are injectable so tests can pass a fake model and an
-    ``InMemorySaver`` without needing a real API key.
+    ``model`` (a single model) or ``models`` (a fallback list) can be injected
+    for tests. When neither is given, the configured primary model and its
+    fallbacks are used.
     """
-    model = model or llm.get_model()
+    if models is None:
+        models = [model] if model is not None else llm.get_models()
     if tools is None:
         tools = [calculator_tool]
 
-    model_with_tools = model.bind_tools(tools)
+    bound_models = [one.bind_tools(tools) for one in models]
 
     builder = StateGraph(MentorState)
-    builder.add_node("agent", _make_agent_node(model_with_tools))
+    builder.add_node("agent", _make_agent_node(bound_models))
     builder.add_node("tools", ToolNode(tools))
 
     builder.add_edge(START, "agent")

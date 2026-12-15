@@ -20,6 +20,16 @@ class FlakyRunnable:
         return "ok"
 
 
+def test_is_retryable_for_timeouts_and_network_errors():
+    assert llm.is_retryable(RuntimeError("The read operation timed out"))
+    assert llm.is_retryable(RuntimeError("[Errno 11001] getaddrinfo failed"))
+    assert llm.is_retryable(RuntimeError("503 UNAVAILABLE"))
+
+
+def test_auth_error_is_not_retryable():
+    assert not llm.is_retryable(RuntimeError("401 unauthorized"))
+
+
 def test_retryable_503_is_retried_with_backoff():
     sleeps = []
     runnable = FlakyRunnable(2, RuntimeError("503 Service Unavailable"))
@@ -77,3 +87,34 @@ def test_friendly_message_for_recursion_limit():
         RuntimeError("GraphRecursionError: recursion limit reached")
     )
     assert "rephrase" in message.lower() or "steps" in message.lower()
+
+
+class _AlwaysFails:
+    def __init__(self, error):
+        self.error = error
+
+    def invoke(self, payload):
+        raise self.error
+
+
+class _AlwaysOk:
+    def invoke(self, payload):
+        return "ok"
+
+
+def test_invoke_with_fallback_uses_next_runnable():
+    result = llm.invoke_with_fallback(
+        [_AlwaysFails(RuntimeError("503")), _AlwaysOk()],
+        "x",
+        sleep_func=lambda delay: None,
+    )
+    assert result == "ok"
+
+
+def test_invoke_with_fallback_raises_last_when_all_fail():
+    with pytest.raises(RuntimeError):
+        llm.invoke_with_fallback(
+            [_AlwaysFails(RuntimeError("503")), _AlwaysFails(RuntimeError("503"))],
+            "x",
+            sleep_func=lambda delay: None,
+        )

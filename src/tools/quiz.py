@@ -41,14 +41,14 @@ def generate_quiz(
     num_questions: int = DEFAULT_QUESTION_COUNT,
 ) -> Quiz:
     """Generate and validate a quiz. Retries once on a bad response."""
-    model = model or llm.get_model()
-    structured = model.with_structured_output(Quiz)
+    models = [model] if model is not None else llm.get_models()
+    runnables = [one.with_structured_output(Quiz) for one in models]
     messages = build_quiz_messages(topic, language_name, num_questions)
 
     last_error: Exception | None = None
     for _ in range(GENERATION_ATTEMPTS):
         try:
-            return llm.invoke_with_retry(structured, messages)
+            return llm.invoke_with_fallback(runnables, messages)
         except Exception as error:  # retry validation/provider problems once
             last_error = error
 

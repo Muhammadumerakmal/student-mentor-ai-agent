@@ -76,6 +76,7 @@ app.py  (Streamlit shell: sidebar + 5 tabs)
 | Input validation | `src/validation.py` | Trim, reject empty, enforce `MAX_INPUT_CHARS` (2000). |
 | Error messaging | `src/llm.py` | `friendly_error_message` hides internals, no key leakage. |
 | Plain-language UI | `src/ui/*`, `src/llm.py` | Students see no jargon: no model names, keys, `.env`, or raw IDs. |
+| Model fallback | `src/llm.py`, `src/graph.py` | On a transient error, try the next model in `MODEL_FALLBACKS`. |
 
 ---
 
@@ -178,6 +179,7 @@ Never stores mentor chat history (AC-13).
 | Single profile, no auth | Local single-user scope | Not multi-user |
 | Model default `gemini-3.5-flash-lite` | `3.5-flash` free quota is tiny (429) | Smaller model, temperature ignored |
 | Plain-language UI copy | Students are not developers | Slightly less debugging info on screen |
+| Automatic model fallback | A busy/out-of-quota model shouldn't break the app | Extra hidden calls; uses whichever model is up |
 | Store completed-task title | Progress shows readable names, not IDs | Tiny extra data per row |
 
 ---
@@ -240,6 +242,9 @@ A: The LLM should not invent IDs. It returns titles/days; the app creates stable
 
 **Q: Why does the web UI avoid technical terms?**
 A: Students are not developers. The screen uses plain language ("Math problem", "AI assistant: ready", "The AI has reached its daily limit"). Technical detail lives only in the README and code, not in front of the user.
+
+**Q: What happens if the model is down or out of quota?**
+A: The app automatically falls back: the chat node tries the next model in `MODEL_FALLBACKS`, and quiz/planner use `invoke_with_fallback`. Only if every model fails does the user see the friendly "busy" message.
 
 **Q: What are the biggest limitations?**
 A: Single-user local only; short-term memory; no auth; quiz length fixed at 5; chat streaming doesn't retry mid-stream; free-tier quota can be exhausted.

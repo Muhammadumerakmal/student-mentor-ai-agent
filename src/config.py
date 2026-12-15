@@ -15,6 +15,20 @@ from pathlib import Path
 # .env if you want a different model (no code change needed).
 MODEL_ID = os.getenv("GEMINI_MODEL_ID", "gemini-3.5-flash-lite")
 
+# If the primary model is temporarily overloaded (503) or out of quota (429),
+# the app automatically tries these in order. These are tried AFTER MODEL_ID.
+MODEL_FALLBACKS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
+
+def model_candidates() -> list[str]:
+    """Primary model first, then fallbacks, with duplicates removed."""
+    ordered = [MODEL_ID, *MODEL_FALLBACKS]
+    unique: list[str] = []
+    for model_id in ordered:
+        if model_id and model_id not in unique:
+            unique.append(model_id)
+    return unique
+
 # Lower temperature keeps tutor answers focused and repeatable.
 TEMPERATURE = 0.3
 

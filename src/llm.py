@@ -34,10 +34,9 @@ def get_api_key() -> str:
     return key
 
 
-def get_model():
-    """Create the Gemini chat model described by config."""
+def _create_model(model_id: str):
     return init_chat_model(
-        f"google_genai:{config.MODEL_ID}",
+        f"google_genai:{model_id}",
         api_key=get_api_key(),
         temperature=config.TEMPERATURE,
         # Fail instead of hanging, and let our own retry helper decide how
@@ -47,19 +46,37 @@ def get_model():
     )
 
 
+def get_model():
+    """Create the primary Gemini chat model."""
+    return _create_model(config.MODEL_ID)
+
+
+def get_models():
+    """Create one model per candidate: primary first, then fallbacks."""
+    return [_create_model(model_id) for model_id in config.model_candidates()]
+
+
 def is_retryable(error: Exception) -> bool:
     """Return True for transient provider problems worth retrying."""
     text = str(error).lower()
     markers = (
         "503",
         "unavailable",
+        "overloaded",
+        "high demand",
         "429",
         "rate limit",
         "rate_limit",
         "quota",
+        "resource_exhausted",
         "timeout",
+        "timed out",
         "deadline",
         "temporarily",
+        "connect",
+        "connection",
+        "getaddrinfo",
+        "network",
     )
     return any(marker in text for marker in markers)
 
@@ -88,13 +105,14 @@ def invoke_with_retry(
     runnable,
     payload,
     sleep_func: Callable[[float], None] = time.sleep,
+    attempts: int | None = None,
 ):
     """Call ``runnable.invoke(payload)`` with exponential backoff.
 
     Only transient errors are retried. ``sleep_func`` is injectable so tests
     can run instantly instead of really sleeping.
     """
-    attempts = config.RETRY_MAX_ATTEMPTS
+    attempts = attempts or config.RETRY_MAX_ATTEMPTS
     last_error: Exception | None = None
 
     for attempt in range(attempts):
@@ -110,3 +128,30 @@ def invoke_with_retry(
     # Unreachable because the loop either returns or raises, but keeps type
     # checkers happy.
     raise RuntimeError("Retry loop exited unexpectedly") from last_error
+
+
+def invoke_with_fallback(
+    runnables,
+    payload,
+    sleep_func: Callable[[float], None] = time.sleep,
+):
+    """Try each runnable in order and return the first success.
+
+    A single runnable gets the full retry budget. When several are given, each
+    gets one attempt so a dead/overloaded model fails over quickly to the next.
+    """
+    runnables = list(runnables)
+    per_model_attempts = config.RETRY_MAX_ATTEMPTS if len(runnables) == 1 else 1
+
+    last_error: Exception | None = None
+    for runnable in runnables:
+        try:
+            return invoke_with_retry(
+                runnable, payload, sleep_func, attempts=per_model_attempts
+            )
+        except Exception as error:
+            last_error = error
+
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("No models were available")

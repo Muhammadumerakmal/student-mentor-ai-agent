@@ -134,6 +134,63 @@ def test_stream_reply_handles_content_block_lists():
     assert text == "Hi!"
 
 
+class _FailingModel:
+    def __init__(self, error):
+        self.error = error
+        self.called = False
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        self.called = True
+        raise self.error
+
+
+class _GoodModel:
+    def __init__(self):
+        self.called = False
+
+    def bind_tools(self, tools):
+        return self
+
+    def invoke(self, messages):
+        self.called = True
+        return AIMessage(content="fallback answer")
+
+
+def test_agent_falls_back_to_next_model_on_retryable_error():
+    bad = _FailingModel(RuntimeError("503 Service Unavailable"))
+    good = _GoodModel()
+    mentor = graph_module.build_graph(
+        models=[bad, good],
+        tools=[calculator_tool],
+        checkpointer=InMemorySaver(),
+    )
+    result = mentor.invoke(
+        {"messages": [("human", "hi")], "language": "English"},
+        {"configurable": {"thread_id": "fb"}},
+    )
+    assert result["messages"][-1].content == "fallback answer"
+    assert bad.called and good.called
+
+
+def test_agent_does_not_fall_back_on_non_retryable_error():
+    bad = _FailingModel(ValueError("bad request"))
+    good = _GoodModel()
+    mentor = graph_module.build_graph(
+        models=[bad, good],
+        tools=[calculator_tool],
+        checkpointer=InMemorySaver(),
+    )
+    with pytest.raises(ValueError):
+        mentor.invoke(
+            {"messages": [("human", "hi")], "language": "English"},
+            {"configurable": {"thread_id": "fb2"}},
+        )
+    assert not good.called
+
+
 def test_reply_extracts_text_from_content_blocks():
     class BlockGraph:
         def invoke(self, inputs, config):
