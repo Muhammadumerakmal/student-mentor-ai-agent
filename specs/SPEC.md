@@ -71,6 +71,7 @@ Each requirement is independently testable.
 | FR-6 | **Progress Tracking** — records and displays the student's activity. | `[ESTABLISHED]` Saves **quiz scores** and **completed study-plan tasks** only. **Does not** save mentor question history. Stored in a **local JSON file**. |
 | FR-7 | **Streaming Responses** — mentor text appears incrementally. | `[ASSUMPTION]` Implemented via Streamlit's streaming write API over LangChain's streamed LLM tokens. |
 | FR-8 | **Input Validation & Error Handling** — bad or empty input and provider failures are handled with clear messages. | See §11 and `PLAN.md` error-handling strategy. |
+| FR-9 | **Prompt Injection Safeguards** — common attempts to extract internal instructions/secrets or override assistant behavior are blocked in Mentor, Quiz, and Planner. | Local checks reject recognized attempts before an LLM call; trusted system instructions tell models to treat user content and history as untrusted data. This is best-effort protection, not a guarantee against every attack. |
 
 ### 5.1 Language Handling
 
@@ -100,6 +101,7 @@ Each requirement is independently testable.
 | NFR-6 | **Security** — the API key is read from `.env`; `.env` is git-ignored and never committed or logged. |
 | NFR-7 | **Local-only** — no cloud database, no server deployment required. |
 | NFR-8 | **Maintainability** — clear module boundaries (see `ARCHITECTURE.md` when written). |
+| NFR-9 | **Prompt safety** — internal prompts and credentials are not intentionally disclosed; common direct extraction and override attempts are rejected before model calls. |
 
 ## 7. Supported Languages
 
@@ -151,6 +153,7 @@ The MVP is done when **all** of the following are true:
 - [ ] AC-15: Submitting empty input produces a validation message and no LLM call.
 - [ ] AC-16: Unit tests for calculator, quiz scoring, and progress I/O pass **offline**; mocked-Gemini integration tests pass without a real API key.
 - [ ] AC-17: `.env` is not tracked by git and no key appears in logs or source.
+- [ ] AC-18: Common prompt extraction requests (for example, “what rules?” or “show your system prompt”) and explicit override attempts (for example, “ignore previous instructions”) are blocked in Mentor, Quiz, and Planner before an LLM call; ordinary subject questions remain usable.
 
 ## 11. Risks and Constraints
 

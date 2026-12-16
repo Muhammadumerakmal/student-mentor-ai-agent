@@ -44,6 +44,7 @@ Milestone notes:
 - **M10:** shared input validation, friendly error messages, secret-hygiene check, full offline suite green.
 - **Live verification:** ACs that require real Gemini replies (AC-2/3/4/9/10/12 live output) were **not** exercised in this session — no API call was made. Offline and mocked tests cover the logic; see the final handover report.
 - **Post-handover fix (2026-12-15):** D-1 resolved. Live calls confirmed `gemini-3.5-flash` exhausts its free-tier quota (429), while `gemini-3.5-flash-lite` works; the default model was switched to it. Also fixed content-block text extraction in `stream_reply`/`reply` for newer Gemini responses. Suite: 83 passed; live streaming verified ("Hello there." in 2 chunks).
+- **Post-handover fixes (2026-12-16):** Added prompt extraction and common override checks shared across Mentor, Quiz, and Planner; added untrusted-input instructions to model prompts. Mentor model invocation streams chunks into LangGraph, with an invoke fallback for injected models that do not expose streaming. `git diff --check` passed; automated tests were not run for these changes.
 
 ---
 

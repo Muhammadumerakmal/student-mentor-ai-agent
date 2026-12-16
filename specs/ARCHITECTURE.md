@@ -411,7 +411,7 @@ flowchart TD
 - **Calculator**: safe AST evaluator only; no `eval`, no `exec`, no imports, no attribute access — prevents code execution (AC-8).
 - **Input**: length/emptiness checks before LLM calls; no user input is used to build shell/paths.
 - **Storage**: write confined to `data/progress.json` via temp-file replace; no path traversal (path is fixed in config).
-- **Prompt injection** `[ASSUMPTION]`: low risk for a single-user tutor; the system prompt fixes role/language and tools are limited to the calculator. Note as a known limitation; no extra defense layer added (keeps scope simple).
+- **Prompt injection** `[ESTABLISHED]`: `src/guardrails.py` detects common requests to extract prompts/secrets and explicit instruction overrides. Mentor, Quiz, and Planner UI paths reject recognized attempts before model calls; Quiz and Planner generation functions also enforce the check. Mentor system instructions and the Quiz/Planner system prompts mark user-provided content as untrusted data. These checks are heuristic and cannot guarantee detection of every attack; provider/model behavior remains a residual risk.
 - **Secrets in output**: progress JSON and logs must never contain the API key (AC-17).
 
 ---
