@@ -1,5 +1,7 @@
 """Study planner panel: generate a plan and track completed tasks."""
 
+import re
+
 import streamlit as st
 
 from src import llm, progress
@@ -9,6 +11,10 @@ from src.validation import validate_user_input
 
 def render() -> None:
     st.subheader("Study Planner")
+    st.caption(
+        "Use this tab to turn a study goal into a schedule. "
+        "For an explanation, a misconception, or advice, ask your Mentor instead."
+    )
 
     goal = st.text_input("Study goal", placeholder="e.g. Prepare for algebra test")
     days = st.number_input(
@@ -19,6 +25,11 @@ def render() -> None:
         is_valid, cleaned = validate_user_input(goal)
         if not is_valid:
             st.warning(cleaned)
+        elif _looks_like_mentor_question(cleaned):
+            st.info(
+                "This tab creates study plans from goals. For an explanation or "
+                "advice, please ask your question in the Mentor tab."
+            )
         else:
             _generate_plan(cleaned, int(days))
 
@@ -42,6 +53,17 @@ def render() -> None:
                     )
                 except OSError:
                     st.warning("Could not save this task right now.")
+
+
+def _looks_like_mentor_question(text: str) -> bool:
+    """Catch full questions or long requests entered instead of a study goal."""
+    cleaned = text.strip()
+    explicitly_requests_plan = re.search(
+        r"\b(plan|schedule|study plan|revision plan)\b", cleaned, re.IGNORECASE
+    )
+    return not explicitly_requests_plan and (
+        len(cleaned) > 100 or bool(re.search(r"[?ï¼Ÿ]", cleaned))
+    )
 
 
 def _generate_plan(goal: str, days: int) -> None:
