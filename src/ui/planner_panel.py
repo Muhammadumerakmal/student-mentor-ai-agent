@@ -56,26 +56,30 @@ def render() -> None:
 
 
 def _looks_like_mentor_question(text: str) -> bool:
-    """Catch questions and requests entered instead of a study goal."""
+    """Route advice questions away while allowing direct plan requests."""
     cleaned = text.strip()
-    asks_for_help = re.search(
-        r"\b(explain|what is|what are|why|how|can you|could you|tell me|"
-        r"advice|help me understand)\b",
+    asks_for_guidance = re.search(
+        r"\b(explain|what is|what are|why|how do|how can|how should|"
+        r"advice|help me understand|teach me|tell me about)\b",
         cleaned,
         re.IGNORECASE,
     )
-    has_question_mark = re.search(r"[?\uFF1F]", cleaned)
-    if asks_for_help or has_question_mark:
+    if asks_for_guidance:
         return True
 
-    explicitly_requests_plan = re.match(
-        r"^(?:please\s+)?(?:make|create|build|prepare|give|generate)\s+"
-        r"(?:me\s+)?(?:a\s+)?(?:study\s+)?(?:plan|schedule)\b|"
-        r"^(?:study|revision)\s+plan\b",
+    directly_requests_plan = re.search(
+        r"\b(?:make|create|build|prepare|give|generate)\s+(?:me\s+)?"
+        r"(?:a\s+)?(?:study\s+|revision\s+)?(?:plan|schedule)\b|"
+        r"\b(?:plan|schedule)\s+(?:my|for my)\s+(?:study|revision|week|day)\b|"
+        r"\b(?:i need|i want)\s+(?:a\s+)?(?:study\s+|revision\s+)?"
+        r"(?:plan|schedule)\b",
         cleaned,
         re.IGNORECASE,
     )
-    return len(cleaned) > 100 and not explicitly_requests_plan
+    if directly_requests_plan:
+        return False
+
+    return bool(re.search(r"[?\uFF1F]", cleaned)) or len(cleaned) > 100
 
 
 def _generate_plan(goal: str, days: int) -> None:
