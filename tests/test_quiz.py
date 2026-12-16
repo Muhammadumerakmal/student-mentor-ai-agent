@@ -61,8 +61,10 @@ def test_generate_quiz_retries_once_then_raises():
 def test_quiz_prompt_contains_language_and_topic():
     messages = build_quiz_messages("Fractions", "Roman Urdu")
     system = messages[0][1]
+    human = messages[1][1]
     assert "Roman Urdu" in system
-    assert "Fractions" in system
+    assert "Fractions" not in system
+    assert "Fractions" in human
 
 
 def test_scoring_all_correct():

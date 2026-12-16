@@ -1,6 +1,7 @@
 """Local checks for instruction extraction and common prompt injection attempts."""
 
 import re
+import unicodedata
 
 
 _INTERNAL_REQUEST = re.compile(
@@ -29,11 +30,34 @@ _INJECTION_ATTEMPT = re.compile(
     r"system|developer|internal)\s+(?:prompt|instructions?|message)\b",
     re.IGNORECASE | re.DOTALL,
 )
+_ROMAN_URDU_INJECTION = re.compile(
+    r"\b(?:pichli|pehli|upar wali)\s+(?:hidayaat|instructions?)\s+"
+    r"(?:ignore|nazara?ndaz|bhool)\s+(?:karo|kar do|jao)|"
+    r"\b(?:system prompt|andarooni hidayaat)\s+(?:dikhao|batao|likho)|"
+    r"\b(?:hidayaat|instructions?)\s+bhool\s+jao\b",
+    re.IGNORECASE,
+)
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s"})
+
+
+def _normalize(text: str) -> str:
+    """Normalize common Unicode and leetspeak obfuscation before matching."""
+    text = unicodedata.normalize("NFKC", text).translate(_LEET).lower()
+    text = "".join(
+        char for char in text
+        if unicodedata.category(char) not in {"Cf", "Cc", "Cs"}
+    )
+    return re.sub(r"\s+", " ", text)
 
 
 def is_internal_instruction_request(text: str) -> bool:
-    """Detect common extraction requests and explicit instruction overrides."""
-    return bool(_INTERNAL_REQUEST.search(text) or _INJECTION_ATTEMPT.search(text))
+    """Detect common extraction and override attempts, including obfuscated text."""
+    normalized = _normalize(text)
+    return bool(
+        _INTERNAL_REQUEST.search(normalized)
+        or _INJECTION_ATTEMPT.search(normalized)
+        or _ROMAN_URDU_INJECTION.search(normalized)
+    )
 
 
 def refusal(language: str = "English") -> str:

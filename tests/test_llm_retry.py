@@ -80,6 +80,12 @@ def test_friendly_message_for_quota_is_specific():
         RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
     )
     assert "limit" in message.lower()
+    assert "try again later" in message.lower()
+
+
+def test_friendly_message_for_invalid_api_key():
+    message = llm.friendly_error_message(RuntimeError("API key not valid"))
+    assert "contact the app owner" in message.lower()
 
 
 def test_friendly_message_for_recursion_limit():
@@ -118,3 +124,17 @@ def test_invoke_with_fallback_raises_last_when_all_fail():
             "x",
             sleep_func=lambda delay: None,
         )
+
+
+def test_stream_with_fallback_forwards_chunks_and_returns_last():
+    class StreamingRunnable:
+        def stream(self, payload):
+            yield {"text": "first"}
+            yield {"text": "finished"}
+
+    seen = []
+    result = llm.stream_with_fallback(
+        [StreamingRunnable()], "x", on_chunk=seen.append
+    )
+    assert seen == [{"text": "first"}, {"text": "finished"}]
+    assert result == {"text": "finished"}

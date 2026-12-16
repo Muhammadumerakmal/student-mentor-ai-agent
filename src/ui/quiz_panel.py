@@ -75,21 +75,65 @@ def _looks_like_mentor_question(text: str) -> bool:
 
 def _generate_quiz(topic: str) -> None:
     """Ask the AI for a quiz and store it in session state."""
+    st.session_state.pop("quiz", None)
+    st.session_state.pop("quiz_score", None)
     try:
+        preview = st.empty()
+        preview.caption(
+            "Questions will appear here as they are generated. Correct answers stay hidden."
+        )
+
+        def show_partial_quiz(partial) -> None:
+            questions = (
+                partial.get("questions")
+                if isinstance(partial, dict)
+                else getattr(partial, "questions", None)
+            )
+            if not questions:
+                return
+            rendered = []
+            for question in questions:
+                if isinstance(question, dict):
+                    question_text = question.get("question")
+                    options = question.get("options")
+                else:
+                    question_text = question.question
+                    options = question.options
+                if not isinstance(question_text, str) or not question_text.strip():
+                    continue
+                if (
+                    not isinstance(options, list)
+                    or len(options) != 4
+                    or not all(isinstance(option, str) and option.strip() for option in options)
+                ):
+                    continue
+                index = len(rendered) + 1
+                lines = [f"**Question {index}:** {question_text}"]
+                lines.extend(f"- {option}" for option in options if isinstance(option, str))
+                rendered.append("\n".join(lines))
+            if rendered:
+                preview.markdown("\n\n".join(rendered))
+
         with st.spinner("Generating quiz..."):
             quiz = generate_quiz(
-                topic, st.session_state.get("language", "English")
+                topic,
+                st.session_state.get("language", "English"),
+                on_update=show_partial_quiz,
             )
     except llm.MissingAPIKeyError as error:
+        preview.empty()
         st.error(str(error))
         return
     except QuizGenerationError as error:
+        preview.empty()
         st.error(str(error))
         return
     except Exception as error:
+        preview.empty()
         st.error(llm.friendly_error_message(error))
         return
 
+    preview.empty()
     st.session_state["quiz"] = quiz
     st.session_state["quiz_score"] = None
     st.session_state["quiz_token"] = uuid.uuid4().hex

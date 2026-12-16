@@ -41,7 +41,7 @@ def render_ai_status() -> None:
     """Show a plain-language status; never show keys or model names."""
     try:
         llm.get_api_key()
-        st.caption("AI assistant: ready")
+        st.caption("AI assistant: configured (usage limits may apply)")
     except llm.MissingAPIKeyError:
         st.warning("The AI assistant isn't set up yet.")
 

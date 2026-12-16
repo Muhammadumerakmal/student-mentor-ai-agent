@@ -186,7 +186,7 @@ model_with_tools = model.bind_tools([calculator_tool])
 
 `[ESTABLISHED]` Tool-based routing lets the mentor call the calculator (AC-9).
 
-**Streaming** — `src/graph.py` / `src/ui/chat.py` use the graph/model token stream fed to Streamlit's streaming write. `[OPEN]` exact streaming API details for the installed `langchain 1.6.0` are verified at implementation time; the design only requires token-level streaming into the chat panel.
+**Streaming** — `src/graph.py` / `src/ui/chat.py` forward the mentor model token stream to Streamlit's streaming write. Quiz and Planner pipe model token streams through LangChain's partial `JsonOutputParser` via `llm.stream_with_fallback`; the UI previews completed question/options and tasks as JSON fields arrive, while keeping the quiz answer key hidden. Pydantic validates the complete result before it is used.
 
 ---
 
@@ -411,7 +411,7 @@ flowchart TD
 - **Calculator**: safe AST evaluator only; no `eval`, no `exec`, no imports, no attribute access — prevents code execution (AC-8).
 - **Input**: length/emptiness checks before LLM calls; no user input is used to build shell/paths.
 - **Storage**: write confined to `data/progress.json` via temp-file replace; no path traversal (path is fixed in config).
-- **Prompt injection** `[ESTABLISHED]`: `src/guardrails.py` detects common requests to extract prompts/secrets and explicit instruction overrides. Mentor, Quiz, and Planner UI paths reject recognized attempts before model calls; Quiz and Planner generation functions also enforce the check. Mentor system instructions and the Quiz/Planner system prompts mark user-provided content as untrusted data. These checks are heuristic and cannot guarantee detection of every attack; provider/model behavior remains a residual risk.
+- **Prompt injection** `[ESTABLISHED]`: `src/guardrails.py` detects common requests to extract prompts/secrets and explicit instruction overrides. It normalizes Unicode compatibility forms, zero-width characters, and common leetspeak, and includes common Roman Urdu overrides. Mentor, Quiz, and Planner UI paths reject recognized attempts before model calls; Quiz and Planner generation functions also enforce the check. Quiz topics are placed in the human message rather than the system prompt; Quiz/Planner input is labeled untrusted, and mentor system instructions treat user content and history as untrusted. These checks are heuristic and cannot guarantee detection of every attack or prevent every unsafe model output; provider/model behavior remains a residual risk.
 - **Secrets in output**: progress JSON and logs must never contain the API key (AC-17).
 
 ---

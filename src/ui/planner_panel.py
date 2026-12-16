@@ -86,21 +86,51 @@ def _looks_like_mentor_question(text: str) -> bool:
 
 def _generate_plan(goal: str, days: int) -> None:
     """Ask the AI for a study plan and store it in session state."""
+    st.session_state.pop("study_plan", None)
     try:
+        preview = st.empty()
+        preview.caption("Study tasks will appear here as they are generated.")
+
+        def show_partial_plan(partial) -> None:
+            tasks = (
+                partial.get("tasks")
+                if isinstance(partial, dict)
+                else getattr(partial, "tasks", None)
+            )
+            if not tasks:
+                return
+            lines = []
+            for task in tasks:
+                if isinstance(task, dict):
+                    day = task.get("day")
+                    title = task.get("title")
+                else:
+                    day = task.day
+                    title = task.title
+                if isinstance(day, int) and isinstance(title, str) and title.strip():
+                    lines.append(f"- **Day {day}:** {title}")
+            if lines:
+                preview.markdown("\n".join(lines))
+
         with st.spinner("Building your study plan..."):
             plan = generate_plan(
                 goal,
                 f"{days} day(s)",
                 st.session_state.get("language", "English"),
+                on_update=show_partial_plan,
             )
     except llm.MissingAPIKeyError as error:
+        preview.empty()
         st.error(str(error))
         return
     except PlanGenerationError as error:
+        preview.empty()
         st.error(str(error))
         return
     except Exception as error:
+        preview.empty()
         st.error(llm.friendly_error_message(error))
         return
 
+    preview.empty()
     st.session_state["study_plan"] = plan

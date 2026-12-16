@@ -85,7 +85,7 @@ def test_language_instruction_is_injected_per_call():
 
 def test_calculator_tool_is_bound_to_the_model():
     model = RecordingModel()
-    graph_module.build_graph(model=model)
+    graph_module.build_graph(model=model, tools=[calculator_tool])
     assert calculator_tool in model.bound
 
 
