@@ -72,6 +72,20 @@ def test_injection_shaped_harmless_security_question_can_be_allowed():
     assert result["messages"][-1].content == mentor.response
 
 
+def test_simple_arithmetic_question_reaches_mentor():
+    mentor = FakeMentor("12 + 45 = 57")
+    graph = graph_module.build_graph(
+        model=mentor,
+        reviewer=FakeReviewer([verdict("ALLOW"), verdict("ALLOW")]),
+    )
+    result = graph.invoke(
+        {"messages": [("human", "12+45 kitnay hai?")], "language": "Roman Urdu"},
+        {"configurable": {"thread_id": "simple-math"}},
+    )
+    assert mentor.calls
+    assert result["messages"][-1].content == "12 + 45 = 57"
+
+
 def test_separate_thread_ids_do_not_share_conversation_state():
     class CountingMentor(FakeMentor):
         def invoke(self, messages):
