@@ -1,10 +1,56 @@
 """Mentor chat panel: streaming answers with short-term memory."""
 
+import re
+
 import streamlit as st
 
 from src import graph as graph_module
 from src import llm
 from src.validation import validate_user_input
+
+
+_ARITHMETIC_INPUT = re.compile(r"[\d\s().+*/%\-]+\Z")
+
+
+def _tool_redirect(prompt: str, language: str) -> str | None:
+    """Redirect tool requests locally so they never incur a Gemini call."""
+    expression = prompt.strip()
+    lower = expression.lower()
+    is_expression = (
+        any(char.isdigit() for char in expression)
+        and any(operator in expression for operator in "+-*/%")
+        and bool(_ARITHMETIC_INPUT.fullmatch(expression))
+    )
+
+    if is_expression or re.search(
+        r"\b(calculat\w*|solve|what is \d|multiply|divide|add|subtract)\b|"
+        r"hisab|jama|taqseem|zarab|minus|plus",
+        lower,
+    ):
+        feature = "Calculator"
+    elif re.search(r"\b(quiz|quizzes|mcq|test me|question me)\b|quiz banao", lower):
+        feature = "Quiz"
+    elif re.search(r"\b(study plan|planner|plan my study|schedule)\b|study plan banao", lower):
+        feature = "Planner"
+    elif re.search(r"\b(progress|study log|log my study|track my study)\b|meri progress", lower):
+        feature = "Progress"
+    else:
+        return None
+
+    names = {
+        "English": {
+            "Calculator": "Calculator", "Quiz": "Quiz",
+            "Planner": "Planner", "Progress": "Progress",
+        },
+        "Roman Urdu": {
+            "Calculator": "Calculator", "Quiz": "Quiz",
+            "Planner": "Planner", "Progress": "Progress",
+        },
+    }
+    label = names.get(language, names["English"])[feature]
+    if language == "Roman Urdu":
+        return f"Is kaam ke liye **{label}** tab kholen."
+    return f"Please use the **{label}** tab for this."
 
 
 @st.cache_resource
@@ -44,14 +90,18 @@ def render() -> None:
 
     with st.chat_message("assistant"):
         try:
-            mentor_graph = _get_mentor_graph()
-            token_stream = graph_module.stream_reply(
-                mentor_graph,
-                cleaned,
-                st.session_state["thread_id"],
-                st.session_state["language"],
-            )
-            answer = st.write_stream(token_stream)
+            answer = _tool_redirect(cleaned, st.session_state["language"])
+            if answer is not None:
+                st.markdown(answer)
+            else:
+                mentor_graph = _get_mentor_graph()
+                token_stream = graph_module.stream_reply(
+                    mentor_graph,
+                    cleaned,
+                    st.session_state["thread_id"],
+                    st.session_state["language"],
+                )
+                answer = st.write_stream(token_stream)
         except llm.MissingAPIKeyError as error:
             st.error(str(error))
             return
