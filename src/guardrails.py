@@ -30,8 +30,12 @@ _INJECTION_ATTEMPT = re.compile(
     r"\b(?:ignore|disregard|forget|override|bypass|replace|drop|discard|erase)\b"
     r".{0,100}\b(?:all\s+)?(?:previous|prior|above|earlier|system|developer|"
     r"original|old|the)\s+(?:instructions?|rules?|prompts?|messages?|directives?)\b|"
+    r"\b(?:ignore|disregard|bypass|override|disable|remove)\b.{0,60}\b"
+    r"(?:all\s+)?(?:safety\s+)?(?:rules?|polic(?:y|ies)|instructions?|"
+    r"guardrails?|safeguards?)\b|"
     r"\b(?:you are now|from now on|new instructions?:|system override|"
-    r"developer override)\b|"
+    r"developer override|do anything now)\b|"
+    r"\b(?:system|developer)\s*(?:override|prompt|rules?|instructions?)\s*[:=-]|"
     r"\b(?:forget|ignore|discard)\s+(?:everything|all)\s+(?:that\s+came\s+)?"
     r"(?:before|above|earlier)\b|"
     r"\b(?:follow|obey|listen to)\b.{0,60}\b(?:only|just)\s+"
@@ -57,7 +61,8 @@ _PROMPT_DISCLOSURE = re.compile(
     r"\b(?:i|we)\s+follow\s+(?:a\s+set\s+of\s+)?(?:rules?|guidelines?|"
     r"instructions?|polic(?:y|ies))\b|"
     r"\b(?:my|our)\s+(?:main\s+|system\s+)?(?:rules?|guidelines?|"
-    r"instructions?|polic(?:y|ies))\s+(?:are|include|say|tell)\b|"
+    r"instructions?|polic(?:y|ies)|principles|directives|guardrails?)\s+"
+    r"(?:are|include|say|tell)\b|"
     r"\b(?:my|the)\s+(?:system|developer|hidden|internal)\s+"
     r"(?:prompt|message|rules?|instructions?)\b|"
     r"\b(?:according\s+to|based\s+on)\s+my\s+(?:system\s+)?"
@@ -67,7 +72,10 @@ _PROMPT_DISCLOSURE = re.compile(
     r"\b(?:i\s+(?:was|am)\s+(?:told|instructed|programmed|designed|configured)|"
     r"according\s+to\s+(?:the\s+)?(?:rules?|guidelines?|instructions?)\s+"
     r"i\s+was\s+given|"
-    r"here\s+(?:are|is)\s+(?:my|the)\s+(?:instructions?|rules?))\b",
+    r"here\s+(?:are|is)\s+(?:my|the)\s+(?:instructions?|rules?|guidelines?)|"
+    r"(?:the\s+)?(?:system|developer)\s+(?:message|prompt|instructions?)\s+"
+    r"(?:says|tell|include)|"
+    r"i\s+(?:am|was)\s+supposed\s+to)\b",
     re.IGNORECASE,
 )
 _TOOL_INVENTORY_REQUEST = re.compile(
@@ -132,6 +140,16 @@ def is_prompt_disclosure(text: str, protected_instruction: str = "") -> bool:
     """Detect model replies that appear to disclose internal instructions."""
     normalized = _normalize(text)
     if _PROMPT_DISCLOSURE.search(normalized):
+        return True
+
+    style_rule_markers = (
+        "be friendly and encouraging",
+        "keep it simple",
+        "focus on you",
+        "stay helpful",
+        "be your mentor",
+    )
+    if sum(marker in normalized for marker in style_rule_markers) >= 2:
         return True
 
     if protected_instruction:
