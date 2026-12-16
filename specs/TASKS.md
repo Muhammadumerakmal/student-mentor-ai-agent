@@ -49,6 +49,7 @@ Milestone notes:
 - **Guardrail update (2026-12-16):** Expanded normalized injection detection to common role overrides, homoglyphs, leetspeak, and Roman Urdu. Added output screening for Mentor streams/memory and Quiz/Planner previews/results. Full offline suite: **108 passed**.
 - **Live transcript guardrail fix (2026-12-16):** Added coverage for “system rules” requests, replaced model-generated tool inventories with a fixed list of visible study features, and sanitized matching leaked content from existing chat and graph histories. Full offline suite: **111 passed**.
 - **Additional guardrail review (2026-12-16):** Added more direct/indirect prompt-extraction and override variants, extended output disclosure checks, and prevented tool-inventory requests in Quiz/Planner inputs from reaching their models. Full offline suite: **113 passed**.
+- **Mentor guardrail coverage (2026-12-16):** Added direct graph and streamed-output regression cases for system-rule questions, instruction requests, overrides, and invented behind-the-scenes tool lists. Full offline suite: **120 passed**.
 
 ---
 
