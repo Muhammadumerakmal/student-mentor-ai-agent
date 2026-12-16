@@ -27,8 +27,8 @@ def test_app_renders_five_tabs():
 
 def test_sidebar_has_language_selector_and_new_conversation_button():
     app = _run_app()
-    assert [box.label for box in app.selectbox] == ["Language"]
-    assert "New conversation" in [button.label for button in app.button]
+    assert [box.label for box in app.selectbox] == ["Reply language"]
+    assert "Start a new chat" in [button.label for button in app.button]
 
 
 def test_session_state_defaults_after_run():

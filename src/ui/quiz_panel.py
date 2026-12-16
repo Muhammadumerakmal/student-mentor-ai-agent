@@ -11,14 +11,13 @@ from src.validation import validate_user_input
 
 
 def render() -> None:
-    st.subheader("Quiz")
+    st.subheader("Practice with a quiz")
     st.caption(
-        "Use this tab when you want practice questions on a subject. "
-        "For an explanation, a misconception, or advice, ask your Mentor instead."
+        "Choose a subject to practice. For explanations or advice, ask your mentor."
     )
 
-    topic = st.text_input("Subject to practice", placeholder="e.g. Fractions")
-    if st.button("Generate quiz"):
+    topic = st.text_input("What would you like to practice?", placeholder="e.g. Fractions")
+    if st.button("Make my quiz"):
         is_valid, cleaned = validate_user_input(topic)
         if not is_valid:
             st.warning(cleaned)
@@ -26,15 +25,15 @@ def render() -> None:
             st.info(guardrails.refusal(st.session_state.get("language", "English")))
         elif _looks_like_mentor_question(cleaned):
             st.info(
-                "This tab only creates quizzes. For an explanation or advice, "
-                "please ask your question in the Mentor tab."
+                "This page makes practice questions. For an explanation or advice, "
+                "please ask your mentor."
             )
         else:
             _generate_quiz(cleaned)
 
     quiz = st.session_state.get("quiz")
     if quiz is None:
-        st.caption("Generate a quiz to begin.")
+        st.caption("Choose a subject above, then select **Make my quiz** to begin.")
         return
 
     st.markdown(f"**Topic:** {quiz.topic}")
@@ -49,7 +48,7 @@ def render() -> None:
             key=f"{token}-q{index}",
         )
 
-    if st.button("Submit answers"):
+    if st.button("Check my answers"):
         score, total = score_quiz(quiz, answers)
         st.session_state["quiz_score"] = (score, total)
         try:
@@ -59,7 +58,7 @@ def render() -> None:
 
     if st.session_state.get("quiz_score"):
         score, total = st.session_state["quiz_score"]
-        st.success(f"Score: {score} / {total}")
+        st.success(f"You got {score} out of {total} questions right!")
 
 
 def _looks_like_mentor_question(text: str) -> bool:
@@ -80,7 +79,7 @@ def _generate_quiz(topic: str) -> None:
     try:
         preview = st.empty()
         preview.caption(
-            "Questions will appear here as they are generated. Correct answers stay hidden."
+            "Your questions will show up here. Answers stay hidden until you finish."
         )
 
         def show_partial_quiz(partial) -> None:

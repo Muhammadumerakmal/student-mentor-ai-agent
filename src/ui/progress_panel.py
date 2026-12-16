@@ -6,22 +6,22 @@ from src import progress
 
 
 def render() -> None:
-    st.subheader("Progress")
+    st.subheader("Your progress")
 
     try:
         data = progress.load()
     except Exception:
-        st.error("Could not read your progress file.")
+        st.error("We couldn't load your progress right now. Please try again later.")
         return
 
     quiz_results = data.get("quiz_results", [])
     completed_tasks = data.get("completed_tasks", [])
 
     if not quiz_results and not completed_tasks:
-        st.info("No progress yet. Take a quiz or complete a study-plan task.")
+        st.info("Your progress will show here after you finish a quiz or study task.")
         return
 
-    st.markdown("### Quiz scores")
+    st.markdown("### Quiz results")
     if quiz_results:
         st.table(
             [
@@ -34,9 +34,9 @@ def render() -> None:
             ]
         )
     else:
-        st.caption("No quiz scores yet.")
+        st.caption("No quiz results yet.")
 
-    st.markdown("### Completed study tasks")
+    st.markdown("### Study steps you finished")
     if completed_tasks:
         st.table(
             [
@@ -48,4 +48,4 @@ def render() -> None:
             ]
         )
     else:
-        st.caption("No completed tasks yet.")
+        st.caption("No finished study steps yet.")

@@ -28,8 +28,7 @@ def get_api_key() -> str:
     key = os.getenv("GOOGLE_API_KEY")
     if not key:
         raise MissingAPIKeyError(
-            "The AI assistant isn't set up yet. Please ask the person who "
-            "installed the app to finish setup."
+            "Your mentor isn't ready yet. Please ask your teacher for help."
         )
     return key
 
@@ -91,33 +90,32 @@ def friendly_error_message(error: Exception) -> str:
     # API-side usage limits can be daily quotas or short rate windows.
     if "quota" in text or "resource_exhausted" in text:
         return (
-            "The AI service has reached its usage limit. Please wait and try "
-            "again later. If this keeps happening, contact the app owner."
+            "Your mentor is taking a break right now. Please try again later."
         )
     if any(marker in text for marker in (
         "api_key_invalid", "invalid api key", "api key not valid",
         "api has not been used", "api is disabled", "service disabled",
         "unauthorized", "401"
     )):
-        return "The AI service is not configured correctly. Please contact the app owner."
+        return "Your mentor isn't ready yet. Please ask your teacher for help."
     if any(marker in text for marker in (
         "permission_denied", "permission denied", "billing", "403"
     )):
-        return "The AI service is unavailable due to an account or billing setting. Please contact the app owner."
+        return "Your mentor is temporarily unavailable. Please ask your teacher for help."
     if any(marker in text for marker in ("model_not_found", "model not found", "404")):
-        return "The configured AI model is unavailable. Please contact the app owner."
+        return "Your mentor is unavailable right now. Please try again later."
     if "429" in text or "rate limit" in text or "rate_limit" in text:
-        return "The AI is receiving too many requests. Please wait a moment and try again."
+        return "Your mentor is busy right now. Please wait a moment and try again."
     if "safety" in text or "blocked by" in text:
-        return "The AI could not answer that request. Please rephrase it and try again."
+        return "I couldn't help with that request. Please try asking another way."
 
     # The agent hit its tool-call/step limit.
     if "recursion" in text:
-        return "The assistant took too many steps. Please rephrase your question."
+        return "Your mentor got stuck on that. Please try asking in a different way."
 
     if is_retryable(error):
-        return "The AI service is busy right now. Please try again in a moment."
-    return "Something went wrong while contacting the AI. Please try again."
+        return "Your mentor is busy right now. Please try again in a moment."
+    return "Something went wrong. Please try again in a moment."
 
 
 def invoke_with_retry(

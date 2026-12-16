@@ -30,20 +30,18 @@ def init_session_state() -> None:
 def render_sidebar() -> None:
     """Draw the whole sidebar."""
     with st.sidebar:
-        st.header("Settings")
+        st.header("Your study space")
         render_language_selector()
         render_new_conversation_button()
         render_ai_status()
-        st.caption("Student Mentor AI — English / Roman Urdu")
 
 
 def render_ai_status() -> None:
-    """Show a plain-language status; never show keys or model names."""
+    """Only show a helpful note when the mentor needs setup."""
     try:
         llm.get_api_key()
-        st.caption("AI assistant: configured (usage limits may apply)")
     except llm.MissingAPIKeyError:
-        st.warning("The AI assistant isn't set up yet.")
+        st.info("Your mentor needs help getting ready. Please ask your teacher.")
 
 
 def render_language_selector() -> None:
@@ -55,7 +53,7 @@ def render_language_selector() -> None:
         current = config.DEFAULT_LANGUAGE
     index = languages.index(current) if current in languages else 0
 
-    selected = st.selectbox("Language", options=languages, index=index)
+    selected = st.selectbox("Reply language", options=languages, index=index)
     st.session_state["language"] = selected
 
 
@@ -65,6 +63,6 @@ def render_new_conversation_button() -> None:
     A new ``thread_id`` gives the checkpointer a clean memory slot, and the
     transcript is cleared so the UI matches.
     """
-    if st.button("New conversation"):
+    if st.button("Start a new chat"):
         st.session_state["messages"] = []
         st.session_state["thread_id"] = str(uuid.uuid4())

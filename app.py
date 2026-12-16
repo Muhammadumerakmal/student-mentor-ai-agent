@@ -28,14 +28,14 @@ def main() -> None:
         layout="wide",
     )
     st.title("🎓 Student Mentor AI")
-    st.caption("Your study companion — English / Roman Urdu")
+    st.caption("Friendly study help in English or Roman Urdu")
 
     # Create the session keys the app relies on before anything renders.
     sidebar.init_session_state()
     sidebar.render_sidebar()
 
     mentor_tab, calc_tab, quiz_tab, planner_tab, progress_tab = st.tabs(
-        ["Mentor", "Calculator", "Quiz", "Planner", "Progress"]
+        ["Mentor", "Calculator", "Practice quiz", "Study plan", "My progress"]
     )
 
     with mentor_tab:

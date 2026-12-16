@@ -79,20 +79,19 @@ def test_friendly_message_for_quota_is_specific():
     message = llm.friendly_error_message(
         RuntimeError("429 RESOURCE_EXHAUSTED: quota exceeded")
     )
-    assert "limit" in message.lower()
     assert "try again later" in message.lower()
 
 
 def test_friendly_message_for_invalid_api_key():
     message = llm.friendly_error_message(RuntimeError("API key not valid"))
-    assert "contact the app owner" in message.lower()
+    assert "ask your teacher" in message.lower()
 
 
 def test_friendly_message_for_recursion_limit():
     message = llm.friendly_error_message(
         RuntimeError("GraphRecursionError: recursion limit reached")
     )
-    assert "rephrase" in message.lower() or "steps" in message.lower()
+    assert "different way" in message.lower()
 
 
 class _AlwaysFails:

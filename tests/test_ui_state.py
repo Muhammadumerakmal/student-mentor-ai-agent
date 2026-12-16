@@ -142,16 +142,16 @@ def test_new_conversation_button_does_nothing_when_not_clicked():
         _restore_streamlit(original)
 
 
-def test_ai_status_warns_when_key_missing(monkeypatch):
+def test_ai_status_gives_helpful_note_when_key_missing(monkeypatch):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     fake = _make_fake_streamlit()
-    warnings = []
-    fake.warning = lambda message, **kwargs: warnings.append(message)
+    notes = []
+    fake.info = lambda message, **kwargs: notes.append(message)
     original = _use_fake_streamlit(fake)
     try:
         sidebar = importlib.import_module("src.ui.sidebar")
         sidebar.render_ai_status()
-        assert warnings and "AI assistant" in warnings[0]
+        assert notes and "ask your teacher" in notes[0].lower()
     finally:
         _restore_streamlit(original)
 

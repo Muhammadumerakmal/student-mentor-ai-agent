@@ -56,7 +56,7 @@ def _tool_redirect(prompt: str, language: str) -> str | None:
     label = names.get(language, names["English"])[feature]
     if language == "Roman Urdu":
         return f"Is kaam ke liye **{label}** tab kholen."
-    return f"Please use the **{label}** tab for this."
+    return f"Please open **{label}** above for this."
 
 
 @st.cache_resource
@@ -71,7 +71,7 @@ def _get_mentor_graph():
 
 
 def render() -> None:
-    st.subheader("Mentor")
+    st.subheader("Ask your mentor")
 
     if "messages" not in st.session_state:
         st.session_state["messages"] = []
@@ -81,7 +81,7 @@ def render() -> None:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    prompt = st.chat_input("Ask your mentor anything...")
+    prompt = st.chat_input("What would you like help with?")
     if prompt is None:
         return
 

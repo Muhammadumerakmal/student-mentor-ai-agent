@@ -10,18 +10,18 @@ from src.validation import validate_user_input
 
 
 def render() -> None:
-    st.subheader("Study Planner")
+    st.subheader("Make a study plan")
     st.caption(
-        "Use this tab to turn a study goal into a schedule. "
-        "For an explanation, a misconception, or advice, ask your Mentor instead."
+        "Tell us what you want to learn and how much time you have. "
+        "For explanations or advice, ask your mentor."
     )
 
-    goal = st.text_input("Study goal", placeholder="e.g. Prepare for algebra test")
+    goal = st.text_input("What are you studying?", placeholder="e.g. Get ready for my algebra test")
     days = st.number_input(
-        "Days available", min_value=1, max_value=30, value=7, step=1
+        "How many days do you have?", min_value=1, max_value=30, value=7, step=1
     )
 
-    if st.button("Create plan"):
+    if st.button("Make my plan"):
         is_valid, cleaned = validate_user_input(goal)
         if not is_valid:
             st.warning(cleaned)
@@ -29,15 +29,15 @@ def render() -> None:
             st.info(guardrails.refusal(st.session_state.get("language", "English")))
         elif _looks_like_mentor_question(cleaned):
             st.info(
-                "This tab creates study plans from goals. For an explanation or "
-                "advice, please ask your question in the Mentor tab."
+                "This page makes study plans. For an explanation or advice, "
+                "please ask your mentor."
             )
         else:
             _generate_plan(cleaned, int(days))
 
     plan = st.session_state.get("study_plan")
     if plan is None:
-        st.caption("Create a plan to see it here.")
+        st.caption("Tell us what you are studying, then select **Make my plan**.")
         return
 
     st.markdown(f"**Goal:** {plan.goal}")
@@ -89,7 +89,7 @@ def _generate_plan(goal: str, days: int) -> None:
     st.session_state.pop("study_plan", None)
     try:
         preview = st.empty()
-        preview.caption("Study tasks will appear here as they are generated.")
+        preview.caption("Your study steps will show up here as they are made.")
 
         def show_partial_plan(partial) -> None:
             tasks = (
