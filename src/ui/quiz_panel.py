@@ -11,8 +11,12 @@ from src.validation import validate_user_input
 
 def render() -> None:
     st.subheader("Quiz")
+    st.caption(
+        "Use this tab when you want practice questions on a subject. "
+        "For an explanation, a misconception, or advice, ask your Mentor instead."
+    )
 
-    topic = st.text_input("Quiz topic", placeholder="e.g. Fractions")
+    topic = st.text_input("Subject to practice", placeholder="e.g. Fractions")
     if st.button("Generate quiz"):
         is_valid, cleaned = validate_user_input(topic)
         if not is_valid:
