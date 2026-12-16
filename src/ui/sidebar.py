@@ -14,7 +14,7 @@ import uuid
 
 import streamlit as st
 
-from src import config, llm
+from src import config, language, llm
 
 
 def init_session_state() -> None:
@@ -30,7 +30,8 @@ def init_session_state() -> None:
 def render_sidebar() -> None:
     """Draw the whole sidebar."""
     with st.sidebar:
-        st.header("Your study space")
+        selected = st.session_state.get("language", config.DEFAULT_LANGUAGE)
+        st.header(language.ui_text("study_space", selected))
         render_language_selector()
         render_new_conversation_button()
         render_ai_status()
@@ -41,7 +42,8 @@ def render_ai_status() -> None:
     try:
         llm.get_api_key()
     except llm.MissingAPIKeyError:
-        st.info("Your mentor needs help getting ready. Please ask your teacher.")
+        selected = st.session_state.get("language", config.DEFAULT_LANGUAGE)
+        st.info(language.ui_text("ai_setup", selected))
 
 
 def render_language_selector() -> None:
@@ -53,7 +55,9 @@ def render_language_selector() -> None:
         current = config.DEFAULT_LANGUAGE
     index = languages.index(current) if current in languages else 0
 
-    selected = st.selectbox("Reply language", options=languages, index=index)
+    selected = st.selectbox(
+        language.ui_text("reply_language", current), options=languages, index=index
+    )
     st.session_state["language"] = selected
 
 
@@ -63,6 +67,9 @@ def render_new_conversation_button() -> None:
     A new ``thread_id`` gives the checkpointer a clean memory slot, and the
     transcript is cleared so the UI matches.
     """
-    if st.button("Start a new chat"):
+    button_label = language.ui_text(
+        "new_chat", st.session_state.get("language", config.DEFAULT_LANGUAGE)
+    )
+    if st.button(button_label):
         st.session_state["messages"] = []
         st.session_state["thread_id"] = str(uuid.uuid4())

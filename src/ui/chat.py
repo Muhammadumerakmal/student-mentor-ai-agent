@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from src import graph as graph_module
+from src import graph as graph_module, language
 from src import llm
 from src.validation import validate_user_input
 
@@ -19,7 +19,9 @@ def _get_mentor_graph():
 
 
 def render() -> None:
-    st.subheader("Ask your mentor")
+    selected_language = st.session_state.get("language", "English")
+    st.subheader(language.ui_text("mentor_title", selected_language))
+    st.caption(language.ui_text("mentor_hint", selected_language))
 
     if "messages" not in st.session_state:
         st.session_state["messages"] = []
@@ -29,7 +31,7 @@ def render() -> None:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    prompt = st.chat_input("What would you like help with?")
+    prompt = st.chat_input(language.ui_text("chat_placeholder", selected_language))
     if prompt is None:
         return
 
@@ -49,9 +51,10 @@ def render() -> None:
                 mentor_graph,
                 cleaned,
                 st.session_state["thread_id"],
-                st.session_state["language"],
+                selected_language,
             )
-            answer = st.write_stream(token_stream)
+            with st.spinner(language.ui_text("reviewing", selected_language)):
+                answer = st.write_stream(token_stream)
         except llm.MissingAPIKeyError as error:
             st.error(str(error))
             return
@@ -64,4 +67,4 @@ def render() -> None:
             {"role": "assistant", "content": answer}
         )
     else:
-        st.warning("The mentor did not return an answer. Please try again.")
+        st.warning(language.ui_text("empty_answer", selected_language))

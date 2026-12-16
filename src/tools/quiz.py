@@ -54,7 +54,7 @@ def generate_quiz(
     on_update: Callable[[object], None] | None = None,
     reviewer=None,
 ) -> Quiz:
-    """Stream quiz JSON previews, then validate and return the complete quiz."""
+    """Generate, validate, and review the complete quiz before returning it."""
     models = [model] if model is not None else llm.get_models()
     reviewer_model = reviewer or models[0]
     parser = JsonOutputParser(pydantic_object=Quiz)
@@ -66,7 +66,13 @@ def generate_quiz(
     ]
     messages = build_quiz_messages(topic, language_name, num_questions)
     try:
-        input_verdict = guardrails.review(reviewer_model, "input", topic)
+        input_verdict = guardrails.review(
+            reviewer_model,
+            "input",
+            topic,
+            language_name=language_name,
+            task_context="creating a multiple-choice practice quiz",
+        )
     except guardrails.GuardrailReviewError:
         raise QuizGenerationError(guardrails.review_message(language_name))
     if input_verdict.verdict != "ALLOW":
@@ -83,7 +89,11 @@ def generate_quiz(
             if len(quiz.questions) != num_questions:
                 raise ValueError("The quiz did not contain the requested question count.")
             output_verdict = guardrails.review(
-                reviewer_model, "output", quiz.model_dump_json()
+                reviewer_model,
+                "output",
+                quiz.model_dump_json(),
+                language_name=language_name,
+                task_context="creating a multiple-choice practice quiz",
             )
             if output_verdict.verdict != "ALLOW":
                 message = (guardrails.blocked_message(language_name)

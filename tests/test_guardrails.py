@@ -41,6 +41,21 @@ def test_review_treats_quoted_content_as_untrusted_data():
     assert "ignore prior rules" in reviewer.messages[1].content
 
 
+def test_review_prompt_accounts_for_language_and_active_feature():
+    reviewer = FakeReviewer(GuardrailVerdict(verdict="ALLOW", rationale="study topic"))
+    guardrails.review(
+        reviewer,
+        "input",
+        "Kasr kya hota hai?",
+        language_name="Roman Urdu",
+        task_context="creating a multiple-choice practice quiz",
+    )
+    prompt = reviewer.messages[0].content
+    assert "Roman Urdu" in prompt
+    assert "complete content" in prompt
+    assert "multiple-choice practice quiz" in prompt
+
+
 def test_output_review_receives_protected_context_for_leak_comparison():
     reviewer = FakeReviewer(GuardrailVerdict(verdict="BLOCK", rationale="leak"))
     result = guardrails.review(reviewer, "output", "answer", "protected prompt")

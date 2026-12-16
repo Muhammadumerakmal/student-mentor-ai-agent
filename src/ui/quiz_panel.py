@@ -1,40 +1,33 @@
-"""Quiz panel: generate a quiz, answer it, and score it."""
+﻿"""Quiz panel: generate a quiz, answer it, and score it."""
 
-import re
 import uuid
 
 import streamlit as st
 
-from src import llm, progress
+from src import language, llm, progress
 from src.tools.quiz import QuizGenerationError, generate_quiz, score_quiz
 from src.validation import validate_user_input
 
 
 def render() -> None:
-    st.subheader("Practice with a quiz")
-    st.caption(
-        "Choose a subject to practice. For explanations or advice, ask your mentor."
-    )
+    selected_language = st.session_state.get("language", "English")
+    st.subheader(language.ui_text("quiz_title", selected_language))
+    st.caption(language.ui_text("quiz_hint", selected_language))
 
-    topic = st.text_input("What would you like to practice?", placeholder="e.g. Fractions")
-    if st.button("Make my quiz"):
+    topic = st.text_input(language.ui_text("quiz_topic", selected_language), placeholder="e.g. Fractions")
+    if st.button(language.ui_text("make_quiz", selected_language)):
         is_valid, cleaned = validate_user_input(topic)
         if not is_valid:
             st.warning(cleaned)
-        elif _looks_like_mentor_question(cleaned):
-            st.info(
-                "This page makes practice questions. For an explanation or advice, "
-                "please ask your mentor."
-            )
         else:
             _generate_quiz(cleaned)
 
     quiz = st.session_state.get("quiz")
     if quiz is None:
-        st.caption("Choose a subject above, then select **Make my quiz** to begin.")
+        st.caption(language.ui_text("quiz_ready", selected_language))
         return
 
-    st.markdown(f"**Topic:** {quiz.topic}")
+    st.markdown(f"**{language.ui_text('quiz_topic_label', selected_language)}:** {quiz.topic}")
 
     token = st.session_state.get("quiz_token", "quiz")
     answers = {}
@@ -46,28 +39,17 @@ def render() -> None:
             key=f"{token}-q{index}",
         )
 
-    if st.button("Check my answers"):
+    if st.button(language.ui_text("check_answers", selected_language)):
         score, total = score_quiz(quiz, answers)
         st.session_state["quiz_score"] = (score, total)
         try:
             progress.save_quiz_result(quiz.topic, score, total)
         except OSError:
-            st.warning("Your score could not be saved, but it is shown below.")
+            st.warning(language.ui_text("quiz_save_failed", selected_language))
 
     if st.session_state.get("quiz_score"):
         score, total = st.session_state["quiz_score"]
-        st.success(f"You got {score} out of {total} questions right!")
-
-
-def _looks_like_mentor_question(text: str) -> bool:
-    """Catch full questions or long requests that were entered as quiz topics."""
-    cleaned = text.strip()
-    explicitly_requests_quiz = re.search(
-        r"\b(quiz|quizzes|test|mcq)\b", cleaned, re.IGNORECASE
-    )
-    return not explicitly_requests_quiz and (
-        len(cleaned) > 100 or bool(re.search(r"[?？]", cleaned))
-    )
+        st.success(language.ui_text("quiz_score", selected_language).format(score=score, total=total))
 
 
 def _generate_quiz(topic: str) -> None:
@@ -76,9 +58,8 @@ def _generate_quiz(topic: str) -> None:
     st.session_state.pop("quiz_score", None)
     try:
         preview = st.empty()
-        preview.caption(
-            "Your questions will show up here. Answers stay hidden until you finish."
-        )
+        selected_language = st.session_state.get("language", "English")
+        preview.caption(language.ui_text("quiz_ready", selected_language))
 
         def show_partial_quiz(partial) -> None:
             questions = (
@@ -111,10 +92,10 @@ def _generate_quiz(topic: str) -> None:
             if rendered:
                 preview.markdown("\n\n".join(rendered))
 
-        with st.spinner("Generating quiz..."):
+        with st.spinner(language.ui_text("quiz_wait", selected_language)):
             quiz = generate_quiz(
                 topic,
-                st.session_state.get("language", "English"),
+                selected_language,
                 on_update=show_partial_quiz,
             )
     except llm.MissingAPIKeyError as error:

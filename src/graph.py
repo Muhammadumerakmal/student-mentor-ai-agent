@@ -45,7 +45,10 @@ def _make_input_review_node(model):
             return {"review_verdict": "ERROR"}
         try:
             result = guardrails.review(
-                model, "input", _text_from_content(latest_user.content)
+                model,
+                "input",
+                _text_from_content(latest_user.content),
+                language_name=state.get("language", "English"),
             )
             return {"review_verdict": result.verdict}
         except guardrails.GuardrailReviewError:
@@ -72,6 +75,7 @@ def _make_agent_node(bound_models, reviewer):
                         "output",
                         _text_from_content(response.content),
                         protected_context=language_module.mentor_instruction_for(language),
+                        language_name=language,
                     )
                 except guardrails.GuardrailReviewError:
                     verdict = None

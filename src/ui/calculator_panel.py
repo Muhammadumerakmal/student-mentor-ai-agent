@@ -2,20 +2,22 @@
 
 import streamlit as st
 
+from src import language
 from src.tools.calculator import CalculatorError, format_result, safe_evaluate
 from src.validation import validate_user_input
 
 
 def render() -> None:
-    st.subheader("Calculator")
-    st.caption("Type a math problem, like (12 + 8) * 3 / 4.")
+    selected_language = st.session_state.get("language", "English")
+    st.subheader(language.ui_text("calculator_tab", selected_language))
+    st.caption(language.ui_text("calculator_hint", selected_language))
 
     expression = st.text_input(
-        "Math problem",
+        language.ui_text("math_problem", selected_language),
         placeholder="e.g. (12 + 8) * 3 / 4",
     )
 
-    if st.button("Calculate"):
+    if st.button(language.ui_text("calculate", selected_language)):
         is_valid, cleaned = validate_user_input(expression)
         if not is_valid:
             st.warning(cleaned)
@@ -27,4 +29,4 @@ def render() -> None:
             st.error(str(error))
             return
 
-        st.success(f"Result: {format_result(value)}")
+        st.success(f"{language.ui_text('result', selected_language)}: {format_result(value)}")

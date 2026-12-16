@@ -18,6 +18,7 @@ from src.ui import (
     quiz_panel,
     sidebar,
 )
+from src import language
 
 
 def main() -> None:
@@ -28,14 +29,16 @@ def main() -> None:
         layout="wide",
     )
     st.title("🎓 Student Mentor AI")
-    st.caption("Friendly study help in English or Roman Urdu")
-
     # Create the session keys the app relies on before anything renders.
     sidebar.init_session_state()
     sidebar.render_sidebar()
+    selected_language = st.session_state["language"]
+    st.caption(language.ui_text("app_caption", selected_language))
 
     mentor_tab, calc_tab, quiz_tab, planner_tab, progress_tab = st.tabs(
-        ["Mentor", "Calculator", "Practice quiz", "Study plan", "My progress"]
+        [language.ui_text(key, selected_language) for key in (
+            "mentor_tab", "calculator_tab", "quiz_tab", "planner_tab", "progress_tab"
+        )]
     )
 
     with mentor_tab:

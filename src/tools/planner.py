@@ -52,7 +52,7 @@ def generate_plan(
     max_days: int | None = None,
     reviewer=None,
 ) -> StudyPlan:
-    """Stream plan JSON previews, then validate and return the complete plan."""
+    """Generate, validate, and review the complete plan before returning it."""
     models = [model] if model is not None else llm.get_models()
     reviewer_model = reviewer or models[0]
     parser = JsonOutputParser(pydantic_object=StudyPlanDraft)
@@ -64,7 +64,13 @@ def generate_plan(
     ]
     messages = build_plan_messages(goal, available_time, language_name)
     try:
-        input_verdict = guardrails.review(reviewer_model, "input", goal)
+        input_verdict = guardrails.review(
+            reviewer_model,
+            "input",
+            goal,
+            language_name=language_name,
+            task_context="creating a student study plan",
+        )
     except guardrails.GuardrailReviewError:
         raise PlanGenerationError(guardrails.review_message(language_name))
     if input_verdict.verdict != "ALLOW":
@@ -83,7 +89,11 @@ def generate_plan(
             ):
                 raise ValueError("A planned task exceeds the available day range.")
             output_verdict = guardrails.review(
-                reviewer_model, "output", draft.model_dump_json()
+                reviewer_model,
+                "output",
+                draft.model_dump_json(),
+                language_name=language_name,
+                task_context="creating a student study plan",
             )
             if output_verdict.verdict != "ALLOW":
                 message = (guardrails.blocked_message(language_name)
