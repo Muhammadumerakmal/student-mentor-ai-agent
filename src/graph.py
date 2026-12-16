@@ -1,8 +1,8 @@
-"""LangGraph mentor agent: Gemini + calculator tool + short-term memory.
+"""LangGraph mentor agent: Gemini + short-term memory.
 
-The graph has two nodes:
-- ``agent``  — asks Gemini, with the calculator tool available;
-- ``tools``  — runs the calculator when Gemini asks for it.
+The default mentor has no tools; calculator, quiz, planner, and progress work
+is handled by the dedicated app features. Optional tools can be injected when
+building a graph (for example, in focused integration tests).
 
 An ``InMemorySaver`` checkpointer keeps the conversation for the current
 ``thread_id``. A new conversation should use a new thread id. Nothing is
@@ -19,7 +19,6 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from src import language as language_module
 from src import llm
-from src.tools.calculator import calculator_tool
 
 
 class MentorState(MessagesState):
@@ -67,19 +66,21 @@ def build_graph(model=None, models=None, tools=None, checkpointer=None):
     if models is None:
         models = [model] if model is not None else llm.get_models()
     if tools is None:
-        tools = [calculator_tool]
+        tools = []
 
     bound_models = [one.bind_tools(tools) for one in models]
 
     builder = StateGraph(MentorState)
     builder.add_node("agent", _make_agent_node(bound_models))
-    builder.add_node("tools", ToolNode(tools))
-
     builder.add_edge(START, "agent")
-    builder.add_conditional_edges(
-        "agent", tools_condition, {"tools": "tools", END: END}
-    )
-    builder.add_edge("tools", "agent")
+    if tools:
+        builder.add_node("tools", ToolNode(tools))
+        builder.add_conditional_edges(
+            "agent", tools_condition, {"tools": "tools", END: END}
+        )
+        builder.add_edge("tools", "agent")
+    else:
+        builder.add_edge("agent", END)
 
     return builder.compile(checkpointer=checkpointer or InMemorySaver())
 
