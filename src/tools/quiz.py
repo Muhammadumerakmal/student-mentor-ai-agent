@@ -7,6 +7,7 @@ the app uses it. Scoring is plain Python and never calls the LLM.
 from __future__ import annotations
 
 from src import language as language_module
+from src import guardrails
 from src import llm
 from src.models import Quiz
 
@@ -41,6 +42,8 @@ def generate_quiz(
     num_questions: int = DEFAULT_QUESTION_COUNT,
 ) -> Quiz:
     """Generate and validate a quiz. Retries once on a bad response."""
+    if guardrails.is_internal_instruction_request(topic):
+        raise QuizGenerationError(guardrails.refusal(language_name))
     models = [model] if model is not None else llm.get_models()
     runnables = [one.with_structured_output(Quiz) for one in models]
     messages = build_quiz_messages(topic, language_name, num_questions)

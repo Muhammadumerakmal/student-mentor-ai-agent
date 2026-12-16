@@ -5,11 +5,17 @@ import re
 import streamlit as st
 
 from src import graph as graph_module
+from src import guardrails
 from src import llm
 from src.validation import validate_user_input
 
 
 _ARITHMETIC_INPUT = re.compile(r"[\d\s().+*/%\-]+\Z")
+def _internal_instruction_reply(prompt: str, language: str) -> str | None:
+    """Keep direct requests for hidden instructions out of the model context."""
+    if not guardrails.is_internal_instruction_request(prompt):
+        return None
+    return guardrails.refusal(language)
 
 
 def _tool_redirect(prompt: str, language: str) -> str | None:
@@ -90,7 +96,10 @@ def render() -> None:
 
     with st.chat_message("assistant"):
         try:
-            answer = _tool_redirect(cleaned, st.session_state["language"])
+            language = st.session_state["language"]
+            answer = _internal_instruction_reply(cleaned, language)
+            if answer is None:
+                answer = _tool_redirect(cleaned, language)
             if answer is not None:
                 st.markdown(answer)
             else:

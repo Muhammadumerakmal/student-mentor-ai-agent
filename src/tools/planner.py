@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 
 from src import language as language_module
+from src import guardrails
 from src import llm
 from src.models import StudyPlan, StudyPlanDraft, StudyTask
 
@@ -40,6 +41,8 @@ def generate_plan(
     model=None,
 ) -> StudyPlan:
     """Generate and validate a study plan. Retries once on a bad response."""
+    if guardrails.is_internal_instruction_request(goal):
+        raise PlanGenerationError(guardrails.refusal(language_name))
     models = [model] if model is not None else llm.get_models()
     runnables = [one.with_structured_output(StudyPlanDraft) for one in models]
     messages = build_plan_messages(goal, available_time, language_name)

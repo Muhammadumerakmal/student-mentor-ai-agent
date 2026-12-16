@@ -46,7 +46,20 @@ def _make_agent_node(bound_models):
         last_error = None
         for bound_model in bound_models:
             try:
-                return {"messages": [bound_model.invoke(messages)]}
+                # Consume the provider stream and combine chunks for graph state.
+                # LangGraph forwards model stream events to stream_reply while the
+                # response is being generated; the assembled message is retained
+                # in conversation history once this node finishes.
+                stream = getattr(bound_model, "stream", None)
+                if not callable(stream):
+                    # Keep simple injected models usable in offline integrations.
+                    return {"messages": [bound_model.invoke(messages)]}
+                response = None
+                for chunk in stream(messages):
+                    response = chunk if response is None else response + chunk
+                if response is None:
+                    raise RuntimeError("The mentor returned an empty stream.")
+                return {"messages": [response]}
             except Exception as error:
                 last_error = error
                 if not llm.is_retryable(error):

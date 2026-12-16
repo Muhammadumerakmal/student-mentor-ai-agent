@@ -5,7 +5,7 @@ import uuid
 
 import streamlit as st
 
-from src import llm, progress
+from src import guardrails, llm, progress
 from src.tools.quiz import QuizGenerationError, generate_quiz, score_quiz
 from src.validation import validate_user_input
 
@@ -22,6 +22,8 @@ def render() -> None:
         is_valid, cleaned = validate_user_input(topic)
         if not is_valid:
             st.warning(cleaned)
+        elif guardrails.is_internal_instruction_request(cleaned):
+            st.info(guardrails.refusal(st.session_state.get("language", "English")))
         elif _looks_like_mentor_question(cleaned):
             st.info(
                 "This tab only creates quizzes. For an explanation or advice, "
