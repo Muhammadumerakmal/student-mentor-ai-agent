@@ -2,6 +2,8 @@
 
 A local, single-user study companion built with **Streamlit**, **LangChain**, **LangGraph**, **Gemini**, and **Pydantic**. It combines an AI mentor, a safe calculator, a quiz generator, a study planner, and progress tracking in one simple web app that supports **English** and **Roman Urdu**.
 
+**Live app:** [Student Mentor AI](https://muhammadumerakmal-student-mentor-ai-agent-app-x5wkmw.streamlit.app/)
+
 This project was built with Spec-Driven Development. The source of truth lives in:
 - `specs/SPEC.md` — requirements and acceptance criteria
 - `specs/PLAN.md` — development phases
