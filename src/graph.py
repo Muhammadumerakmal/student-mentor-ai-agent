@@ -16,8 +16,10 @@ from typing import Iterator
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
+from langchain_core.messages import AIMessage
 
 from src import language as language_module
+from src import guardrails
 from src import llm
 
 
@@ -25,6 +27,15 @@ class MentorState(MessagesState):
     """Conversation messages plus the language chosen for the current turn."""
 
     language: str = "English"
+
+
+def _protect_agent_response(message, language: str):
+    """Replace replies that appear to disclose the mentor's private prompt."""
+    instruction = language_module.mentor_instruction_for(language)
+    content = _text_from_content(getattr(message, "content", ""))
+    if guardrails.is_prompt_disclosure(content, instruction):
+        return AIMessage(content=guardrails.refusal(language))
+    return message
 
 
 def _make_agent_node(bound_models):
@@ -36,9 +47,21 @@ def _make_agent_node(bound_models):
     """
 
     def agent_node(state: MentorState):
-        instruction = language_module.mentor_instruction_for(
-            state.get("language", "English")
-        )
+        language = state.get("language", "English")
+        # Keep this check in the graph as well as the UI so direct graph users
+        # cannot bypass the local guard before an LLM call.
+        for prior_message in reversed(state["messages"]):
+            if getattr(prior_message, "type", None) in {"human", "user"}:
+                user_text = _text_from_content(
+                    getattr(prior_message, "content", "")
+                )
+                if guardrails.is_internal_instruction_request(user_text):
+                    return {
+                        "messages": [AIMessage(content=guardrails.refusal(language))]
+                    }
+                break
+
+        instruction = language_module.mentor_instruction_for(language)
         # The system instruction is added for THIS call only; it is not stored
         # in the conversation history.
         messages = [("system", instruction), *state["messages"]]
@@ -53,12 +76,22 @@ def _make_agent_node(bound_models):
                 stream = getattr(bound_model, "stream", None)
                 if not callable(stream):
                     # Keep simple injected models usable in offline integrations.
-                    return {"messages": [bound_model.invoke(messages)]}
+                    response = bound_model.invoke(messages)
+                    return {
+                        "messages": [
+                            _protect_agent_response(
+                                response, language
+                            )
+                        ]
+                    }
                 response = None
                 for chunk in stream(messages):
                     response = chunk if response is None else response + chunk
                 if response is None:
                     raise RuntimeError("The mentor returned an empty stream.")
+                response = _protect_agent_response(
+                    response, language
+                )
                 return {"messages": [response]}
             except Exception as error:
                 last_error = error
@@ -133,9 +166,13 @@ def _text_from_content(content) -> str:
 def stream_reply(
     graph, user_message: str, thread_id: str, language_name: str
 ) -> Iterator[str]:
-    """Yield answer tokens for one user message."""
+    """Yield answer text while holding back likely prompt disclosures."""
     config = make_config(thread_id, language_name)
     inputs = {"messages": [("human", user_message)], "language": language_name}
+    instruction = language_module.mentor_instruction_for(language_name)
+    pending = ""
+    emitted_tail = ""
+    lookbehind = 80
 
     for chunk, metadata in graph.stream(
         inputs, config, stream_mode="messages"
@@ -145,7 +182,22 @@ def stream_reply(
             continue
         text = _text_from_content(getattr(chunk, "content", ""))
         if text:
-            yield text
+            pending += text
+            if guardrails.is_prompt_disclosure(
+                emitted_tail + pending, instruction
+            ):
+                yield guardrails.refusal(language_name)
+                return
+            if len(pending) > lookbehind:
+                safe_text = pending[:-lookbehind]
+                yield safe_text
+                emitted_tail = (emitted_tail + safe_text)[-240:]
+                pending = pending[-lookbehind:]
+
+    if guardrails.is_prompt_disclosure(emitted_tail + pending, instruction):
+        yield guardrails.refusal(language_name)
+    elif pending:
+        yield pending
 
 
 def reply(graph, user_message: str, thread_id: str, language_name: str) -> str:

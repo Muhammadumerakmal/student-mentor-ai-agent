@@ -6,6 +6,7 @@ the app uses it. Scoring is plain Python and never calls the LLM.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 
 from langchain_core.output_parsers import JsonOutputParser
@@ -51,7 +52,7 @@ def generate_quiz(
     language_name: str = "English",
     model=None,
     num_questions: int = DEFAULT_QUESTION_COUNT,
-    on_update: Callable[[Quiz], None] | None = None,
+    on_update: Callable[[object], None] | None = None,
 ) -> Quiz:
     """Stream quiz JSON previews, then validate and return the complete quiz."""
     if guardrails.is_internal_instruction_request(topic):
@@ -66,13 +67,28 @@ def generate_quiz(
     ]
     messages = build_quiz_messages(topic, language_name, num_questions)
 
+    def safe_update(partial) -> None:
+        if on_update is None:
+            return
+        if guardrails.is_prompt_disclosure(
+            json.dumps(partial, ensure_ascii=False, default=str), messages[0][1]
+        ):
+            return
+        on_update(partial)
+
     last_error: Exception | None = None
     for _ in range(GENERATION_ATTEMPTS):
         try:
             result = llm.stream_with_fallback(
-                runnables, messages, on_chunk=on_update
+                runnables, messages, on_chunk=safe_update
             )
+            if guardrails.is_prompt_disclosure(
+                json.dumps(result, ensure_ascii=False, default=str), messages[0][1]
+            ):
+                raise QuizGenerationError(guardrails.refusal(language_name))
             return Quiz.model_validate(result)
+        except QuizGenerationError:
+            raise
         except Exception as error:  # retry validation/provider problems once
             last_error = error
 

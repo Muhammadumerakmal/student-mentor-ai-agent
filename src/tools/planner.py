@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable
 
@@ -48,7 +49,7 @@ def generate_plan(
     available_time: str,
     language_name: str = "English",
     model=None,
-    on_update: Callable[[StudyPlanDraft], None] | None = None,
+    on_update: Callable[[object], None] | None = None,
 ) -> StudyPlan:
     """Stream plan JSON previews, then validate and return the complete plan."""
     if guardrails.is_internal_instruction_request(goal):
@@ -63,14 +64,29 @@ def generate_plan(
     ]
     messages = build_plan_messages(goal, available_time, language_name)
 
+    def safe_update(partial) -> None:
+        if on_update is None:
+            return
+        if guardrails.is_prompt_disclosure(
+            json.dumps(partial, ensure_ascii=False, default=str), messages[0][1]
+        ):
+            return
+        on_update(partial)
+
     last_error: Exception | None = None
     for _ in range(GENERATION_ATTEMPTS):
         try:
             result = llm.stream_with_fallback(
-                runnables, messages, on_chunk=on_update
+                runnables, messages, on_chunk=safe_update
             )
+            if guardrails.is_prompt_disclosure(
+                json.dumps(result, ensure_ascii=False, default=str), messages[0][1]
+            ):
+                raise PlanGenerationError(guardrails.refusal(language_name))
             draft = StudyPlanDraft.model_validate(result)
             return _to_study_plan(draft)
+        except PlanGenerationError:
+            raise
         except Exception as error:  # retry validation/provider problems once
             last_error = error
 

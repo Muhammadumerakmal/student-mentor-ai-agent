@@ -71,7 +71,7 @@ Each requirement is independently testable.
 | FR-6 | **Progress Tracking** — records and displays the student's activity. | `[ESTABLISHED]` Saves **quiz scores** and **completed study-plan tasks** only. **Does not** save mentor question history. Stored in a **local JSON file**. |
 | FR-7 | **Streaming Responses** — AI-generated content appears incrementally across Mentor, Quiz, and Planner. | Mentor text streams token by token; Quiz question/options and Planner task previews update as JSON fields arrive. Final quiz/plan is Pydantic-validated before use. |
 | FR-8 | **Input Validation & Error Handling** — bad or empty input and provider failures are handled with clear messages. | See §11 and `PLAN.md` error-handling strategy. |
-| FR-9 | **Prompt Injection Safeguards** — common attempts to extract internal instructions/secrets or override assistant behavior are blocked in Mentor, Quiz, and Planner. | Local checks reject recognized attempts before an LLM call; trusted system instructions tell models to treat user content and history as untrusted data. This is best-effort protection, not a guarantee against every attack. |
+| FR-9 | **Prompt Injection Safeguards** — common attempts to extract internal instructions/secrets or override assistant behavior are blocked in Mentor, Quiz, and Planner. | Local checks reject recognized requests before an LLM call, and likely prompt disclosures are screened from streamed Mentor output, conversation memory, Quiz/Planner previews, and final results. User content is treated as untrusted. This is best-effort protection, not a guarantee against every attack. |
 
 ### 5.1 Language Handling
 
@@ -153,7 +153,7 @@ The MVP is done when **all** of the following are true:
 - [ ] AC-15: Submitting empty input produces a validation message and no LLM call.
 - [ ] AC-16: Unit tests for calculator, quiz scoring, and progress I/O pass **offline**; mocked-Gemini integration tests pass without a real API key.
 - [ ] AC-17: `.env` is not tracked by git and no key appears in logs or source.
-- [ ] AC-18: Common prompt extraction requests (for example, “what rules?” or “show your system prompt”) and explicit override attempts (for example, “ignore previous instructions”) are blocked in Mentor, Quiz, and Planner before an LLM call; ordinary subject questions remain usable.
+- [ ] AC-18: Common prompt extraction requests (for example, “what rules?” or “show your system prompt”) and explicit override attempts (for example, “ignore previous instructions”) are blocked in Mentor, Quiz, and Planner before an LLM call; likely prompt disclosures are stopped from display and mentor memory; ordinary subject questions remain usable.
 - [ ] AC-19: Mentor text streams as generated; Quiz questions/options and Planner tasks update progressively from streamed JSON, with final Pydantic validation and quiz correct answers hidden during generation.
 
 ## 11. Risks and Constraints

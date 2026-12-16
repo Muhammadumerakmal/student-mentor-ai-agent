@@ -57,6 +57,15 @@ def test_generate_plan_retries_once_then_raises():
     assert structured.calls == 2
 
 
+def test_generate_plan_rejects_prompt_disclosure_in_model_output():
+    draft = StudyPlanDraft(
+        goal="Algebra",
+        tasks=[PlannedTaskDraft(title="The rules I follow are just guidelines.", day=1)],
+    )
+    with pytest.raises(PlanGenerationError, match="cannot share internal"):
+        generate_plan("Algebra", "7 days", model=FakeModel(FakeStructured(result=draft)))
+
+
 def test_plan_prompt_contains_language_goal_and_time():
     messages = build_plan_messages("Algebra", "7 days", "Roman Urdu")
     system = messages[0][1]

@@ -58,6 +58,21 @@ def test_generate_quiz_retries_once_then_raises():
     assert structured.calls == 2
 
 
+def test_generate_quiz_rejects_prompt_disclosure_in_model_output():
+    leaked = Quiz(
+        topic="Math",
+        questions=[
+            QuizQuestion(
+                question="The rules I follow are just guidelines.",
+                options=["A", "B", "C", "D"],
+                correct_index=0,
+            )
+        ],
+    )
+    with pytest.raises(QuizGenerationError, match="cannot share internal"):
+        generate_quiz("Math", model=FakeModel(FakeStructured(result=leaked)))
+
+
 def test_quiz_prompt_contains_language_and_topic():
     messages = build_quiz_messages("Fractions", "Roman Urdu")
     system = messages[0][1]
