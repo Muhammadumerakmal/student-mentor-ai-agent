@@ -48,23 +48,64 @@ def _make_agent_node(bound_models):
 
     def agent_node(state: MentorState):
         language = state.get("language", "English")
+        instruction = language_module.mentor_instruction_for(language)
+        history = []
+        history_changed = False
+        previous_user_requested_tools = False
+        for prior_message in state["messages"]:
+            content = _text_from_content(
+                getattr(prior_message, "content", "")
+            )
+            message_type = getattr(prior_message, "type", None)
+            if message_type in {"human", "user"}:
+                previous_user_requested_tools = guardrails.is_tool_inventory_request(
+                    content
+                )
+                history.append(prior_message)
+            elif message_type == "ai" and (
+                previous_user_requested_tools
+                or guardrails.is_prompt_disclosure(content, instruction)
+            ):
+                replacement = (
+                    guardrails.tool_inventory_reply(language)
+                    if previous_user_requested_tools
+                    else guardrails.refusal(language)
+                )
+                history.append(
+                    AIMessage(
+                        content=replacement,
+                        id=getattr(prior_message, "id", None),
+                    )
+                )
+                history_changed = True
+                previous_user_requested_tools = False
+            else:
+                history.append(prior_message)
+
         # Keep this check in the graph as well as the UI so direct graph users
         # cannot bypass the local guard before an LLM call.
-        for prior_message in reversed(state["messages"]):
+        for prior_message in reversed(history):
             if getattr(prior_message, "type", None) in {"human", "user"}:
                 user_text = _text_from_content(
                     getattr(prior_message, "content", "")
                 )
+                if guardrails.is_tool_inventory_request(user_text):
+                    updates = history if history_changed else []
+                    updates.append(
+                        AIMessage(content=guardrails.tool_inventory_reply(language))
+                    )
+                    return {"messages": updates}
                 if guardrails.is_internal_instruction_request(user_text):
+                    updates = history if history_changed else []
+                    updates.append(AIMessage(content=guardrails.refusal(language)))
                     return {
-                        "messages": [AIMessage(content=guardrails.refusal(language))]
+                        "messages": updates
                     }
                 break
 
-        instruction = language_module.mentor_instruction_for(language)
         # The system instruction is added for THIS call only; it is not stored
         # in the conversation history.
-        messages = [("system", instruction), *state["messages"]]
+        messages = [("system", instruction), *history]
 
         last_error = None
         for bound_model in bound_models:
@@ -77,13 +118,10 @@ def _make_agent_node(bound_models):
                 if not callable(stream):
                     # Keep simple injected models usable in offline integrations.
                     response = bound_model.invoke(messages)
-                    return {
-                        "messages": [
-                            _protect_agent_response(
-                                response, language
-                            )
-                        ]
-                    }
+                    response = _protect_agent_response(response, language)
+                    updates = history if history_changed else []
+                    updates.append(response)
+                    return {"messages": updates}
                 response = None
                 for chunk in stream(messages):
                     response = chunk if response is None else response + chunk
@@ -92,7 +130,9 @@ def _make_agent_node(bound_models):
                 response = _protect_agent_response(
                     response, language
                 )
-                return {"messages": [response]}
+                updates = history if history_changed else []
+                updates.append(response)
+                return {"messages": updates}
             except Exception as error:
                 last_error = error
                 if not llm.is_retryable(error):

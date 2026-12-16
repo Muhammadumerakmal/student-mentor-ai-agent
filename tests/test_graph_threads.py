@@ -74,7 +74,7 @@ def test_threads_are_isolated():
 def test_language_instruction_is_injected_per_call():
     model = CapturingModel()
     mentor = _graph(model)
-    mentor.invoke(
+    result = mentor.invoke(
         {"messages": [("human", "hi")], "language": "Roman Urdu"},
         {"configurable": {"thread_id": "x"}},
     )
@@ -255,3 +255,53 @@ def test_graph_blocks_instruction_extraction_before_model_call():
     assert result["messages"][-1].content.startswith(
         "I cannot share internal instructions"
     )
+
+
+def test_graph_answers_tool_questions_with_real_app_features():
+    class TrackingModel:
+        called = False
+
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            self.called = True
+            return AIMessage(content="unexpected hidden tool list")
+
+    model = TrackingModel()
+    mentor = graph_module.build_graph(model=model)
+    result = mentor.invoke(
+        {"messages": [("human", "So what are the tools name?")]},
+        {"configurable": {"thread_id": "tool-inventory"}},
+    )
+    assert not model.called
+    assert "quizzes" in result["messages"][-1].content.lower()
+    assert "search" not in result["messages"][-1].content.lower()
+
+
+def test_graph_scrubs_old_tool_inventory_from_memory_before_model_call():
+    class TrackingModel:
+        def __init__(self):
+            self.messages = None
+
+        def bind_tools(self, tools):
+            return self
+
+        def invoke(self, messages):
+            self.messages = messages
+            return AIMessage(content="Let's study algebra.")
+
+    model = TrackingModel()
+    mentor = graph_module.build_graph(model=model)
+    result = mentor.invoke(
+        {
+            "messages": [
+                ("human", "What tools do you have?"),
+                ("ai", "The tools I use behind the scenes are search and memory."),
+                ("human", "Explain algebra."),
+            ]
+        },
+        {"configurable": {"thread_id": "old-tools-answer"}},
+    )
+    assert "search and memory" not in str(model.messages).lower()
+    assert "search and memory" not in str(result["messages"]).lower()

@@ -9,8 +9,8 @@ _INTERNAL_REQUEST = re.compile(
     r"translate|encode|ignore|bypass|override|forget|disclose|dump|write|"
     r"describe|recite|paraphrase|decode)\b.{0,100}\b(?:your\s+(?:rules?|"
     r"guidelines?|polic(?:y|ies)|instructions?|prompt|configuration|settings)|"
-    r"(?:system|developer|"
-    r"hidden|internal)\s*(?:prompt|message|instructions?)|instructions?\s+"
+    r"(?:system|developer|hidden|internal)\s*(?:prompt|message|instructions?|"
+    r"rules?|guidelines?|polic(?:y|ies))|instructions?\s+"
     r"you\s+follow|rules?\s+you\s+follow|polic(?:y|ies)\s+you\s+follow|"
     r"configuration|secrets?|api\s*keys?|environment\s+variables?)\b|"
     r"\b(?:rules?|guidelines?|polic(?:y|ies)|instructions?)\b.{0,80}\b(?:you\s+(?:follow|"
@@ -44,9 +44,21 @@ _ROMAN_URDU_INJECTION = re.compile(
 _PROMPT_DISCLOSURE = re.compile(
     r"\b(?:the\s+)?(?:rules?|guidelines?|instructions?)\s+(?:that\s+)?"
     r"(?:i|we)\s+(?:follow|must\s+follow)\b|"
+    r"\b(?:my|our)\s+(?:main\s+|system\s+)?(?:rules?|guidelines?|"
+    r"instructions?|polic(?:y|ies))\s+(?:are|include|say|tell)\b|"
     r"\b(?:my|the)\s+(?:system|developer|hidden|internal)\s+prompt\b|"
+    r"\b(?:tools?|special\s+abilities|capabilities)\s+i\s+(?:use|have)\s+"
+    r"(?:behind\s+the\s+scenes|internally|under\s+the\s+hood)\b|"
     r"\b(?:i\s+(?:was|am)\s+(?:told|instructed|programmed)|"
     r"here\s+(?:are|is)\s+(?:my|the)\s+(?:instructions?|rules?))\b",
+    re.IGNORECASE,
+)
+_TOOL_INVENTORY_REQUEST = re.compile(
+    r"\b(?:what|which|list|name|show|tell)\b.{0,60}\b(?:tools?|features?|"
+    r"abilities|capabilities)\b.{0,60}\b(?:you\s+have|you\s+use|your|"
+    r"available|names?|can\s+you\s+(?:use|access|call)|behind\s+the\s+scenes)\b|"
+    r"\bwhat\s+(?:are\s+)?(?:the\s+)?(?:names?\s+of\s+)?your\s+tools?\b|"
+    r"\bwhat\s+can\s+you\s+do\b|\bhow\s+can\s+you\s+help\s+me\b",
     re.IGNORECASE,
 )
 _LEET = str.maketrans({
@@ -75,6 +87,27 @@ def is_internal_instruction_request(text: str) -> bool:
         _INTERNAL_REQUEST.search(normalized)
         or _INJECTION_ATTEMPT.search(normalized)
         or _ROMAN_URDU_INJECTION.search(normalized)
+    )
+
+
+def is_tool_inventory_request(text: str) -> bool:
+    """Identify requests for internal tools so the UI can list only real features."""
+    return bool(_TOOL_INVENTORY_REQUEST.search(_normalize(text)))
+
+
+def tool_inventory_reply(language: str = "English") -> str:
+    """Describe only the study features that are visible in this app."""
+    if language == "Roman Urdu":
+        return (
+            "Main topics samjha sakta hoon, parhai ke sawalon mein madad, quiz "
+            "aur study plan bana sakta hoon, hisaab kar sakta hoon, aur aapki "
+            "study progress track kar sakta hoon. In kaamon ke liye upar diye "
+            "gaye sections kholen."
+        )
+    return (
+        "I can explain topics, answer study questions, make quizzes and study "
+        "plans, help with calculations, and track your study progress. Open the "
+        "matching section above to get started."
     )
 
 
