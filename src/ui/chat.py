@@ -5,22 +5,11 @@ import re
 import streamlit as st
 
 from src import graph as graph_module
-from src import guardrails
 from src import llm
-from src import language as language_module
 from src.validation import validate_user_input
 
 
 _ARITHMETIC_INPUT = re.compile(r"[\d\s().+*/%\-]+\Z")
-def _internal_instruction_reply(prompt: str, language: str) -> str | None:
-    """Keep direct requests for hidden instructions out of the model context."""
-    if guardrails.is_tool_inventory_request(prompt):
-        return guardrails.tool_inventory_reply(language)
-    if not guardrails.is_internal_instruction_request(prompt):
-        return None
-    return guardrails.refusal(language)
-
-
 def _tool_redirect(prompt: str, language: str) -> str | None:
     """Redirect tool requests locally so they never incur a Gemini call."""
     expression = prompt.strip()
@@ -80,32 +69,9 @@ def render() -> None:
         st.session_state["messages"] = []
 
     # Show the transcript so far.
-    previous_user_requested_tools = False
     for message in st.session_state["messages"]:
         with st.chat_message(message["role"]):
-            content = message["content"]
-            if message["role"] == "user":
-                previous_user_requested_tools = guardrails.is_tool_inventory_request(
-                    content
-                )
-            elif message["role"] == "assistant":
-                if previous_user_requested_tools:
-                    content = guardrails.tool_inventory_reply(
-                        st.session_state.get("language", "English")
-                    )
-                    message["content"] = content
-                elif guardrails.is_prompt_disclosure(
-                    content,
-                    language_module.mentor_instruction_for(
-                        st.session_state.get("language", "English")
-                    ),
-                ):
-                    content = guardrails.refusal(
-                        st.session_state.get("language", "English")
-                    )
-                    message["content"] = content
-                previous_user_requested_tools = False
-            st.markdown(content)
+            st.markdown(message["content"])
 
     prompt = st.chat_input("What would you like help with?")
     if prompt is None:
@@ -123,9 +89,7 @@ def render() -> None:
     with st.chat_message("assistant"):
         try:
             language = st.session_state["language"]
-            answer = _internal_instruction_reply(cleaned, language)
-            if answer is None:
-                answer = _tool_redirect(cleaned, language)
+            answer = _tool_redirect(cleaned, language)
             if answer is not None:
                 st.markdown(answer)
             else:

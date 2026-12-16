@@ -4,7 +4,7 @@ import re
 
 import streamlit as st
 
-from src import guardrails, llm, progress
+from src import llm, progress
 from src.tools.planner import PlanGenerationError, generate_plan
 from src.validation import validate_user_input
 
@@ -25,10 +25,6 @@ def render() -> None:
         is_valid, cleaned = validate_user_input(goal)
         if not is_valid:
             st.warning(cleaned)
-        elif guardrails.is_internal_instruction_request(cleaned):
-            st.info(guardrails.refusal(st.session_state.get("language", "English")))
-        elif guardrails.is_tool_inventory_request(cleaned):
-            st.info(guardrails.tool_inventory_reply(st.session_state.get("language", "English")))
         elif _looks_like_mentor_question(cleaned):
             st.info(
                 "This page makes study plans. For an explanation or advice, "
@@ -120,6 +116,7 @@ def _generate_plan(goal: str, days: int) -> None:
                 f"{days} day(s)",
                 st.session_state.get("language", "English"),
                 on_update=show_partial_plan,
+                max_days=days,
             )
     except llm.MissingAPIKeyError as error:
         preview.empty()

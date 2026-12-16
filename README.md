@@ -158,7 +158,7 @@ The suite is fully offline and does not need a Gemini key.
 ## Using the app
 
 - **Sidebar:** choose the language (English / Roman Urdu). Use **New conversation** to start a fresh chat (separate memory).
-- **Mentor:** ask a question; the answer streams in. Follow-up questions keep context within the same conversation.
+- **Mentor:** ask a question; Gemini reviews the request, generates an answer, then reviews the complete answer before it appears. Follow-up questions keep context within the same conversation.
 - **Calculator:** type an arithmetic expression (`+ - * / // % **`, parentheses).
 - **Quiz:** enter a topic, generate, answer, submit to get a score. Scores are saved.
 - **Planner:** enter a goal and number of days; check off tasks as you finish them. Completion is saved.
@@ -190,6 +190,8 @@ Progress is stored in `data/progress.json`. Delete that file to reset progress.
 
 - The default model is `gemini-3.5-flash-lite` (D-1 resolved 2026-12-15, verified live). `gemini-3.5-flash` works too, but its free-tier quota (20 requests/day) is easy to exhaust and shows as "AI service is busy". Override with `GEMINI_MODEL_ID` if needed.
 - `gemini-3.5-flash-lite` ignores the `temperature` setting (fixed sampling defaults); harmless.
-- Chat streaming does not automatically retry mid-stream; quiz/plan generation does retry with backoff.
+- Mentor output is buffered until safety review finishes, so it is not token-by-token streamed. Input and output reviews add two Gemini calls per successful request.
+- Semantic guardrails are probabilistic. A reviewer timeout or invalid verdict fails closed with a retry message.
+- The app has no login or backend thread-ownership checks; it is single-user/local only. A thread UUID is not authentication.
 - Memory is short-term only and disappears when the app restarts (by design).
 - Single user, local machine only.

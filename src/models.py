@@ -4,14 +4,23 @@ Pydantic validates the data Gemini returns before the app uses it, so a
 malformed response becomes a clear error instead of a crash.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
+
+
+class GuardrailVerdict(BaseModel):
+    """Structured semantic review result from the configured Gemini model."""
+
+    verdict: Literal["ALLOW", "BLOCK", "REVIEW"]
+    rationale: str = Field(min_length=1, max_length=500)
 
 
 class QuizQuestion(BaseModel):
     """One multiple-choice question."""
 
     question: str = Field(min_length=1)
-    options: list[str] = Field(min_length=2)
+    options: list[str] = Field(min_length=4, max_length=4)
     correct_index: int = Field(ge=0)
 
     @model_validator(mode="after")

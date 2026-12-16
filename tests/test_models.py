@@ -15,9 +15,14 @@ from src.models import (
 
 def test_valid_quiz_question():
     question = QuizQuestion(
-        question="2 + 2?", options=["3", "4", "5"], correct_index=1
+        question="2 + 2?", options=["2", "3", "4", "5"], correct_index=2
     )
-    assert question.correct_index == 1
+    assert question.correct_index == 2
+
+
+def test_quiz_requires_four_answer_options():
+    with pytest.raises(ValidationError):
+        QuizQuestion(question="?", options=["a", "b", "c"], correct_index=0)
 
 
 def test_correct_index_out_of_range_rejected():
@@ -25,9 +30,9 @@ def test_correct_index_out_of_range_rejected():
         QuizQuestion(question="?", options=["a", "b"], correct_index=2)
 
 
-def test_question_requires_at_least_two_options():
+def test_question_requires_exactly_four_options():
     with pytest.raises(ValidationError):
-        QuizQuestion(question="?", options=["only"], correct_index=0)
+        QuizQuestion(question="?", options=["a", "b", "c"], correct_index=0)
 
 
 def test_quiz_requires_at_least_one_question():

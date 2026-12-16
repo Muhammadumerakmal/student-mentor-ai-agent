@@ -5,6 +5,8 @@
 **Derived from:** `specs/SPEC.md`, `specs/PLAN.md`, `specs/ARCHITECTURE.md` (all approved)
 **Scope:** Implementation tasks only. No application code in this document.
 
+- **Semantic guardrail implementation (2026-12-16):** Added structured Gemini reviews for Mentor, Quiz, and Planner inputs and outputs; fail-closed handling for BLOCK/REVIEW and reviewer errors; delayed preview display; strengthened Quiz schema and Planner day bounds. Offline suite: **114 passed**. Multi-user thread ownership/authentication and live Gemini validation remain deployment gaps.
+
 **Legend**
 - `⚙️ Offline` — implementable and testable without network or an API key.
 - `🔌 Gemini` — requires a live Gemini API connection to verify end-to-end.

@@ -54,14 +54,14 @@ flowchart LR
 | Config | `src/config.py` | Single source for model ID `[OPEN]`, data path, retry settings, supported languages, default language. | No | No |
 | LLM client | `src/llm.py` | Create the Gemini chat model; exponential-backoff retry on `503`/`UNAVAILABLE`. | No | Yes |
 | Language helper | `src/language.py` | Map selected language → system-instruction text. **No detection.** | No | No |
-| Agent graph | `src/graph.py` | LangGraph `StateGraph`: mentor node, bound tools, checkpointer, thread/config handling, token streaming. | No | Via llm |
-| Models | `src/models.py` | Pydantic schemas (`Quiz`, `QuizQuestion`, `StudyPlan`, `StudyTask`). | No | No |
+| Agent graph | `src/graph.py` | LangGraph `StateGraph`: semantic input review, Mentor generation + output review, bound tools, checkpointer, thread/config handling. | No | Via llm |
+| Models | `src/models.py` | Pydantic schemas for semantic verdicts, Quiz, QuizQuestion, StudyPlan, and StudyTask. | No | No |
 | Progress store | `src/progress.py` | Atomic JSON read/write; holds quiz scores + completed tasks only. | No | No |
 | Calculator tool | `src/tools/calculator.py` | Safe AST evaluator + LangChain tool wrapper. | No | No |
-| Quiz logic | `src/tools/quiz.py` | Structured quiz generation + deterministic scoring. | No | Via llm |
-| Planner logic | `src/tools/planner.py` | Structured study-plan generation. | No | Via llm |
+| Quiz logic | `src/tools/quiz.py` | Semantic input review, structured generation, Pydantic/business validation, output review, deterministic scoring. | No | Via llm |
+| Planner logic | `src/tools/planner.py` | Semantic input review, structured generation, Pydantic/business validation, output review. | No | Via llm |
 | Sidebar UI | `src/ui/sidebar.py` | Language selector, **New conversation** button. | Yes | Indirect |
-| Chat UI | `src/ui/chat.py` | Mentor chat, streaming output, message history display. | Yes | Indirect |
+| Chat UI | `src/ui/chat.py` | Mentor chat and reviewed complete-answer display. | Yes | Indirect |
 | Calculator UI | `src/ui/calculator_panel.py` | Standalone calculator panel. | Yes | No |
 | Quiz UI | `src/ui/quiz_panel.py` | Generate/answer/score a quiz. | Yes | Indirect |
 | Planner UI | `src/ui/planner_panel.py` | Request plan, mark tasks done. | Yes | Indirect |
@@ -145,7 +145,7 @@ student-helper-agent/
   - **New conversation** button → generates a new `thread_id` (see §6).
   - Startup error surface: if the API key is missing, show a clear message and disable AI panels (AC-17, error table).
 - **Tabs** (`app.py` wires each `src/ui/*_panel.py`):
-  - **Mentor** — chat input, streamed answer, transcript.
+  - **Mentor** — chat input, input review, reviewed complete answer, transcript.
   - **Calculator** — single text input → result/error.
   - **Quiz** — topic input → questions → answer form → score.
   - **Planner** — goal + time → plan → checkboxes.
@@ -201,7 +201,7 @@ flowchart TD
     Graph --> Agent["Mentor node\n(Gemini + bound tools)"]
     Agent -->|tool call?| Tools["Calculator tool"]
     Tools --> Agent
-    Agent -->|final answer| Out([Streamed reply])
+    Agent -->|reviewed answer only| Out([Reply])
     Graph -.reads/writes state.-> CP[("Checkpointer\nInMemorySaver\nkeyed by thread_id")]
 ```
 
@@ -411,7 +411,12 @@ flowchart TD
 - **Calculator**: safe AST evaluator only; no `eval`, no `exec`, no imports, no attribute access — prevents code execution (AC-8).
 - **Input**: length/emptiness checks before LLM calls; no user input is used to build shell/paths.
 - **Storage**: write confined to `data/progress.json` via temp-file replace; no path traversal (path is fixed in config).
-- **Prompt injection** `[ESTABLISHED]`: `src/guardrails.py` detects common requests to extract prompts/secrets and explicit instruction overrides. It normalizes Unicode compatibility forms, zero-width characters, common homoglyphs/leetspeak, and recognizes common Roman Urdu overrides. Mentor, Quiz, and Planner reject recognized requests before model calls. Mentor responses are screened during streaming and before saving to conversation memory; old leaked replies are sanitized from visible and graph histories. Tool-inventory questions receive a fixed description of the app's real study features. Quiz/Planner previews and final results are screened too. These checks are heuristic and cannot guarantee detection of every attack; provider/model behavior remains a residual risk.
+- **Prompt safety** `[ESTABLISHED]`: `src/guardrails.py` uses Gemini through LangChain structured output and a Pydantic `GuardrailVerdict` (`ALLOW`, `BLOCK`, `REVIEW`). Mentor input is reviewed before generation; final answers are generated and reviewed in one graph node so unreviewed answers do not enter checkpointed messages or Streamlit output. Quiz/Planner inputs and complete schema-validated outputs are reviewed before display. `REVIEW` and reviewer failures fail closed with a controlled message. Model review is probabilistic and adds latency/cost.
+- **PII middleware** `[LIMITATION]`: Installed `PIIMiddleware` supports email, credit card, IP, MAC address, URL, and custom detectors. Its documented integration is LangChain agent middleware; it is not attached to this custom `StateGraph`. An isolated `create_agent` test verifies email redaction, but this is not app-level protection. The model-based output review asks Gemini to block unnecessary personal-information disclosure; it is probabilistic and does not redact user input or cover all personal data. Do not claim comprehensive PII protection.
+- **Thread ownership** `[GAP]`: This is a local single-user Streamlit app with no authentication or backend principal. A frontend/session thread UUID is not an ownership check. Do not deploy for multiple users until an authenticated backend derives the principal and authorizes every thread read/write/resume before invoking the graph.
+- **Persistence** `[ESTABLISHED]`: `InMemorySaver` is for local development and loses state on process restart. Persistent deployment requires the supported LangGraph PostgreSQL checkpointer, secure database credentials, migrations/setup, retention, and the same backend ownership checks.
+- **Human approval** `[FUTURE]`: Current model-accessible tools are absent by default; the calculator is a safe AST tool in the separate calculator feature, and progress changes are direct user actions. Add a LangGraph interrupt/HITL checkpoint before exposing future consequential writes or external actions.
+- **Roman Urdu safety summary**: Input ko Gemini review karta hai, quoted/document text ko untrusted data samajhta hai, aur `ALLOW`, `BLOCK`, ya `REVIEW` Pydantic verdict deta hai. Mentor ka poora jawab review hone tak Streamlit aur graph message history se bahar rehta hai. PII review mukammal redaction ki guarantee nahi deta.
 - **Secrets in output**: progress JSON and logs must never contain the API key (AC-17).
 
 ---
@@ -545,7 +550,7 @@ flowchart LR
 |---|---|---|---|
 | D-1 `[OPEN]` | **Gemini model ID** (existing scripts disagree) | Phase B1 | One config constant; verify against current Gemini docs. |
 | D-2 `[OPEN]` | Structured-output method for Gemini (`json_schema` vs `function_calling`) | Quiz/Planner | Use provider-recommended; verify at implementation. |
-| D-3 `[OPEN]` | Exact streaming API in `langchain 1.6.0` for token streaming with tools | Phase B4 | Design only requires token-level streaming to Streamlit. |
+| D-3 `[RESOLVED]` | Mentor responses are buffered until semantic output review finishes; token-by-token streaming is disabled for safety. | Implementation | Adds one output-review model call per successful request. |
 | D-4 `[ASSUMPTION]` | Default language = English; applies to quiz/plan too | — | Confirm (SPEC §13). |
 | D-5 `[ASSUMPTION]` | Quiz length ≈ 5; student cannot choose | Quiz | Confirm (SPEC §13). |
 | D-6 `[ASSUMPTION]` | Only task-completion state persisted for planner | Planner | Plan body regenerated on demand. |

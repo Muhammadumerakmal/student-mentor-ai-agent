@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import uuid
 from collections.abc import Callable
 
@@ -50,13 +49,12 @@ def generate_plan(
     language_name: str = "English",
     model=None,
     on_update: Callable[[object], None] | None = None,
+    max_days: int | None = None,
+    reviewer=None,
 ) -> StudyPlan:
     """Stream plan JSON previews, then validate and return the complete plan."""
-    if guardrails.is_tool_inventory_request(goal):
-        raise PlanGenerationError(guardrails.tool_inventory_reply(language_name))
-    if guardrails.is_internal_instruction_request(goal):
-        raise PlanGenerationError(guardrails.refusal(language_name))
     models = [model] if model is not None else llm.get_models()
+    reviewer_model = reviewer or models[0]
     parser = JsonOutputParser(pydantic_object=StudyPlanDraft)
     runnables = [
         one | parser
@@ -65,28 +63,39 @@ def generate_plan(
         for one in models
     ]
     messages = build_plan_messages(goal, available_time, language_name)
-
-    def safe_update(partial) -> None:
-        if on_update is None:
-            return
-        if guardrails.is_prompt_disclosure(
-            json.dumps(partial, ensure_ascii=False, default=str), messages[0][1]
-        ):
-            return
-        on_update(partial)
+    try:
+        input_verdict = guardrails.review(reviewer_model, "input", goal)
+    except guardrails.GuardrailReviewError:
+        raise PlanGenerationError(guardrails.review_message(language_name))
+    if input_verdict.verdict != "ALLOW":
+        message = (guardrails.blocked_message(language_name)
+                   if input_verdict.verdict == "BLOCK"
+                   else guardrails.uncertain_message(language_name))
+        raise PlanGenerationError(message)
 
     last_error: Exception | None = None
     for _ in range(GENERATION_ATTEMPTS):
         try:
-            result = llm.stream_with_fallback(
-                runnables, messages, on_chunk=safe_update
-            )
-            if guardrails.is_prompt_disclosure(
-                json.dumps(result, ensure_ascii=False, default=str), messages[0][1]
-            ):
-                raise PlanGenerationError(guardrails.refusal(language_name))
+            result = llm.stream_with_fallback(runnables, messages)
             draft = StudyPlanDraft.model_validate(result)
-            return _to_study_plan(draft)
+            if max_days is not None and any(
+                task.day > max_days for task in draft.tasks
+            ):
+                raise ValueError("A planned task exceeds the available day range.")
+            output_verdict = guardrails.review(
+                reviewer_model, "output", draft.model_dump_json()
+            )
+            if output_verdict.verdict != "ALLOW":
+                message = (guardrails.blocked_message(language_name)
+                           if output_verdict.verdict == "BLOCK"
+                           else guardrails.uncertain_message(language_name))
+                raise PlanGenerationError(message)
+            plan = _to_study_plan(draft)
+            if on_update is not None:
+                on_update(draft)
+            return plan
+        except guardrails.GuardrailReviewError as error:
+            raise PlanGenerationError(guardrails.review_message(language_name)) from error
         except PlanGenerationError:
             raise
         except Exception as error:  # retry validation/provider problems once

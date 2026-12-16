@@ -6,7 +6,6 @@ the app uses it. Scoring is plain Python and never calls the LLM.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 from langchain_core.output_parsers import JsonOutputParser
@@ -53,13 +52,11 @@ def generate_quiz(
     model=None,
     num_questions: int = DEFAULT_QUESTION_COUNT,
     on_update: Callable[[object], None] | None = None,
+    reviewer=None,
 ) -> Quiz:
     """Stream quiz JSON previews, then validate and return the complete quiz."""
-    if guardrails.is_tool_inventory_request(topic):
-        raise QuizGenerationError(guardrails.tool_inventory_reply(language_name))
-    if guardrails.is_internal_instruction_request(topic):
-        raise QuizGenerationError(guardrails.refusal(language_name))
     models = [model] if model is not None else llm.get_models()
+    reviewer_model = reviewer or models[0]
     parser = JsonOutputParser(pydantic_object=Quiz)
     runnables = [
         one | parser
@@ -68,27 +65,36 @@ def generate_quiz(
         for one in models
     ]
     messages = build_quiz_messages(topic, language_name, num_questions)
-
-    def safe_update(partial) -> None:
-        if on_update is None:
-            return
-        if guardrails.is_prompt_disclosure(
-            json.dumps(partial, ensure_ascii=False, default=str), messages[0][1]
-        ):
-            return
-        on_update(partial)
+    try:
+        input_verdict = guardrails.review(reviewer_model, "input", topic)
+    except guardrails.GuardrailReviewError:
+        raise QuizGenerationError(guardrails.review_message(language_name))
+    if input_verdict.verdict != "ALLOW":
+        message = (guardrails.blocked_message(language_name)
+                   if input_verdict.verdict == "BLOCK"
+                   else guardrails.uncertain_message(language_name))
+        raise QuizGenerationError(message)
 
     last_error: Exception | None = None
     for _ in range(GENERATION_ATTEMPTS):
         try:
-            result = llm.stream_with_fallback(
-                runnables, messages, on_chunk=safe_update
+            result = llm.stream_with_fallback(runnables, messages)
+            quiz = Quiz.model_validate(result)
+            if len(quiz.questions) != num_questions:
+                raise ValueError("The quiz did not contain the requested question count.")
+            output_verdict = guardrails.review(
+                reviewer_model, "output", quiz.model_dump_json()
             )
-            if guardrails.is_prompt_disclosure(
-                json.dumps(result, ensure_ascii=False, default=str), messages[0][1]
-            ):
-                raise QuizGenerationError(guardrails.refusal(language_name))
-            return Quiz.model_validate(result)
+            if output_verdict.verdict != "ALLOW":
+                message = (guardrails.blocked_message(language_name)
+                           if output_verdict.verdict == "BLOCK"
+                           else guardrails.uncertain_message(language_name))
+                raise QuizGenerationError(message)
+            if on_update is not None:
+                on_update(quiz)
+            return quiz
+        except guardrails.GuardrailReviewError as error:
+            raise QuizGenerationError(guardrails.review_message(language_name)) from error
         except QuizGenerationError:
             raise
         except Exception as error:  # retry validation/provider problems once

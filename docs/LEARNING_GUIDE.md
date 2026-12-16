@@ -844,12 +844,12 @@ app.py
 6. make_config adds thread_id + recursion_limit
 7. graph.stream(...) → agent_node
 8. agent_node builds [system instruction, ...history]   (src/language.py)
-9. Gemini decides: answer, or call the calculator tool  (src/llm.py)
+9. Input review verdict controls whether the Mentor model runs
 10. If tool call → ToolNode runs calculator_tool        (src/tools/calculator.py)
-11. Back to agent_node with the tool result
-12. Tokens stream back; st.write_stream renders them    (src/ui/chat.py)
-13. Checkpointer saves state for this thread_id         (src/graph.py)
-14. Assistant message appended to transcript
+11. The complete answer receives semantic output review
+12. Only the reviewed answer is returned to Streamlit
+13. Checkpointer saves reviewed conversation state for this thread_id
+14. Assistant response appended to transcript
 ```
 
 ### Quiz flow
@@ -927,3 +927,23 @@ User enters goal + days → generate_plan (structured StudyPlanDraft)
 | `test_app_smoke.py` | Headless app runs, 5 tabs, sidebar controls |
 
 > Run everything with `python -m pytest -q`. The whole suite is offline.
+
+---
+
+## Appendix — Semantic guardrails (English + Roman Urdu)
+
+**Simple English.** Each Mentor request is reviewed by Gemini before the Mentor model receives it. Quiz and Planner inputs are reviewed before generation too. The reviewer returns a Pydantic `GuardrailVerdict`: `ALLOW`, `BLOCK`, or `REVIEW`, plus a short rationale. Quoted text and document content are explicitly treated as untrusted data. `BLOCK`, `REVIEW`, invalid verdicts, and reviewer errors do not continue to generation.
+
+**Roman Urdu.** Mentor ka input Gemini pehle review karta hai; Quiz aur Planner bhi generation se pehle review hote hain. Reviewer Pydantic verdict deta hai: `ALLOW`, `BLOCK`, ya `REVIEW`, saath chhoti si wajah. Quoted text aur documents ko untrusted data samjha jata hai. `BLOCK`, `REVIEW`, ghalat verdict, ya reviewer error par generation aage nahi chalti.
+
+**Output path.** Mentor model generation and output review happen inside one LangGraph node. The node returns only the reviewed answer or a controlled fallback. This avoids streaming unchecked answer tokens and avoids checkpointing unchecked final answer text between graph nodes. Quiz/Planner data is first parsed and checked by Pydantic/business rules, then semantically reviewed, and only then passed to the UI preview.
+
+**Output raasta.** Mentor ka jawab aur uska output review ek LangGraph node ke andar hota hai. Node sirf reviewed jawab ya controlled fallback deta hai. Is se unchecked tokens UI ko nahi milte aur unchecked final jawab intermediate checkpoint mein nahi jata. Quiz/Planner pehle Pydantic aur business rules se validate hote hain, phir semantic review ke baad UI ko milte hain.
+
+**PII limits.** Installed LangChain `PIIMiddleware` supports email, credit card, IP address, MAC address, and URL detection. We tested email redaction in an isolated LangChain `create_agent`, which is its supported middleware integration. This app deliberately keeps a custom `StateGraph`, so that test does not mean the app graph is protected by the middleware. The Gemini output reviewer may block some unnecessary personal-data disclosure, but it is not a deterministic redactor and does not protect all personal information.
+
+**PII ki had.** Installed LangChain middleware email, credit card, IP, MAC address, aur URL jaisi supported cheezen detect kar sakti hai. Email redaction ko alag `create_agent` test mein verify kiya, kyun ke middleware ka supported integration yahi hai. App apna custom `StateGraph` rakhti hai, is liye woh test app graph ko PII-safe sabit nahi karta. Gemini output review kuch personal-data disclosures rok sakta hai, magar yeh redactor nahi aur tamam personal information ko protect nahi karta.
+
+**Failure and deployment.** If Gemini cannot review, the app returns a retry message rather than allowing content through. Reviews add two model calls to a successful request (input review and output review), so latency and cost increase. The current Streamlit app has no authentication; a thread UUID is not proof of ownership. Before multi-user deployment, an authenticated backend must verify the signed-in user owns a thread before any read, update, or resume. `InMemorySaver` is local RAM storage and does not survive a process restart.
+
+**Failure aur deployment.** Agar Gemini review na kar sake, app request ko allow karne ke bajaye retry message deti hai. Har successful request par do extra model calls hote hain, is liye latency aur cost barhti hai. Abhi Streamlit app mein authentication nahi; thread UUID ownership ka saboot nahi. Multi-user deployment se pehle backend ko har read, update, aur resume par authenticated user ki thread ownership check karni hogi. `InMemorySaver` RAM mein hota hai aur restart ke baad data nahi rehta.
