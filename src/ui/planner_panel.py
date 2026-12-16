@@ -56,14 +56,22 @@ def render() -> None:
 
 
 def _looks_like_mentor_question(text: str) -> bool:
-    """Catch full questions or long requests entered instead of a study goal."""
+    """Catch questions and requests entered instead of a study goal."""
     cleaned = text.strip()
     explicitly_requests_plan = re.search(
         r"\b(plan|schedule|study plan|revision plan)\b", cleaned, re.IGNORECASE
     )
-    return not explicitly_requests_plan and (
-        len(cleaned) > 100 or bool(re.search(r"[?ï¼Ÿ]", cleaned))
+    if explicitly_requests_plan:
+        return False
+
+    asks_for_help = re.search(
+        r"\b(explain|what is|what are|why|how|can you|could you|tell me|"
+        r"advice|help me understand)\b",
+        cleaned,
+        re.IGNORECASE,
     )
+    has_question_mark = re.search(r"[?\uFF1F]", cleaned)
+    return len(cleaned) > 100 or bool(asks_for_help or has_question_mark)
 
 
 def _generate_plan(goal: str, days: int) -> None:
