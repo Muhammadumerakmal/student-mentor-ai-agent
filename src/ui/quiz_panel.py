@@ -1,5 +1,6 @@
 """Quiz panel: generate a quiz, answer it, and score it."""
 
+import re
 import uuid
 
 import streamlit as st
@@ -21,6 +22,11 @@ def render() -> None:
         is_valid, cleaned = validate_user_input(topic)
         if not is_valid:
             st.warning(cleaned)
+        elif _looks_like_mentor_question(cleaned):
+            st.info(
+                "This tab only creates quizzes. For an explanation or advice, "
+                "please ask your question in the Mentor tab."
+            )
         else:
             _generate_quiz(cleaned)
 
@@ -52,6 +58,17 @@ def render() -> None:
     if st.session_state.get("quiz_score"):
         score, total = st.session_state["quiz_score"]
         st.success(f"Score: {score} / {total}")
+
+
+def _looks_like_mentor_question(text: str) -> bool:
+    """Catch full questions or long requests that were entered as quiz topics."""
+    cleaned = text.strip()
+    explicitly_requests_quiz = re.search(
+        r"\b(quiz|quizzes|test|mcq)\b", cleaned, re.IGNORECASE
+    )
+    return not explicitly_requests_quiz and (
+        len(cleaned) > 100 or bool(re.search(r"[?？]", cleaned))
+    )
 
 
 def _generate_quiz(topic: str) -> None:
