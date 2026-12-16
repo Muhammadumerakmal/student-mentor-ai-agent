@@ -66,6 +66,13 @@ def test_generate_plan_rejects_prompt_disclosure_in_model_output():
         generate_plan("Algebra", "7 days", model=FakeModel(FakeStructured(result=draft)))
 
 
+def test_generate_plan_does_not_send_tool_inventory_request_to_model():
+    structured = FakeStructured(result=_draft())
+    with pytest.raises(PlanGenerationError, match="explain topics"):
+        generate_plan("What tools do you have?", "7 days", model=FakeModel(structured))
+    assert structured.calls == 0
+
+
 def test_plan_prompt_contains_language_goal_and_time():
     messages = build_plan_messages("Algebra", "7 days", "Roman Urdu")
     system = messages[0][1]

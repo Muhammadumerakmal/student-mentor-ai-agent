@@ -55,6 +55,8 @@ def generate_quiz(
     on_update: Callable[[object], None] | None = None,
 ) -> Quiz:
     """Stream quiz JSON previews, then validate and return the complete quiz."""
+    if guardrails.is_tool_inventory_request(topic):
+        raise QuizGenerationError(guardrails.tool_inventory_reply(language_name))
     if guardrails.is_internal_instruction_request(topic):
         raise QuizGenerationError(guardrails.refusal(language_name))
     models = [model] if model is not None else llm.get_models()

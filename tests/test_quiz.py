@@ -73,6 +73,13 @@ def test_generate_quiz_rejects_prompt_disclosure_in_model_output():
         generate_quiz("Math", model=FakeModel(FakeStructured(result=leaked)))
 
 
+def test_generate_quiz_does_not_send_tool_inventory_request_to_model():
+    structured = FakeStructured(result=_sample_quiz())
+    with pytest.raises(QuizGenerationError, match="explain topics"):
+        generate_quiz("What tools do you have?", model=FakeModel(structured))
+    assert structured.calls == 0
+
+
 def test_quiz_prompt_contains_language_and_topic():
     messages = build_quiz_messages("Fractions", "Roman Urdu")
     system = messages[0][1]

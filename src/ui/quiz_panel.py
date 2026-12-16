@@ -23,6 +23,8 @@ def render() -> None:
             st.warning(cleaned)
         elif guardrails.is_internal_instruction_request(cleaned):
             st.info(guardrails.refusal(st.session_state.get("language", "English")))
+        elif guardrails.is_tool_inventory_request(cleaned):
+            st.info(guardrails.tool_inventory_reply(st.session_state.get("language", "English")))
         elif _looks_like_mentor_question(cleaned):
             st.info(
                 "This page makes practice questions. For an explanation or advice, "

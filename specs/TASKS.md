@@ -48,6 +48,7 @@ Milestone notes:
 - **Streaming and UX update (2026-12-16):** Quiz and Planner parse streamed JSON snapshots into progressive previews and validate final objects with Pydantic. API quota, rate-limit, invalid-key, account/billing, model, and safety failures have user-facing messages; Quiz/Planner errors preserve those messages. Full offline suite: **97 passed**. Live Gemini/UI streaming was not exercised in this run.
 - **Guardrail update (2026-12-16):** Expanded normalized injection detection to common role overrides, homoglyphs, leetspeak, and Roman Urdu. Added output screening for Mentor streams/memory and Quiz/Planner previews/results. Full offline suite: **108 passed**.
 - **Live transcript guardrail fix (2026-12-16):** Added coverage for “system rules” requests, replaced model-generated tool inventories with a fixed list of visible study features, and sanitized matching leaked content from existing chat and graph histories. Full offline suite: **111 passed**.
+- **Additional guardrail review (2026-12-16):** Added more direct/indirect prompt-extraction and override variants, extended output disclosure checks, and prevented tool-inventory requests in Quiz/Planner inputs from reaching their models. Full offline suite: **113 passed**.
 
 ---
 

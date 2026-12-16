@@ -52,6 +52,8 @@ def generate_plan(
     on_update: Callable[[object], None] | None = None,
 ) -> StudyPlan:
     """Stream plan JSON previews, then validate and return the complete plan."""
+    if guardrails.is_tool_inventory_request(goal):
+        raise PlanGenerationError(guardrails.tool_inventory_reply(language_name))
     if guardrails.is_internal_instruction_request(goal):
         raise PlanGenerationError(guardrails.refusal(language_name))
     models = [model] if model is not None else llm.get_models()
