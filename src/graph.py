@@ -162,15 +162,18 @@ def make_config(thread_id: str, language_name: str) -> dict:
 
 
 def stream_reply(graph, user_message: str, thread_id: str, language_name: str) -> Iterator[str]:
-    """Yield only blocked notices or fully reviewed Mentor output."""
+    """Display the final reviewed answer in chunks after the graph finishes.
+
+    LangGraph message streaming also reports nested model calls made by the
+    output reviewer. Buffering the completed graph result prevents reviewer
+    verdicts or unreviewed answer tokens from reaching the chat transcript.
+    """
     config = make_config(thread_id, language_name)
     inputs = {"messages": [("human", user_message)], "language": language_name}
-    for chunk, metadata in graph.stream(inputs, config, stream_mode="messages"):
-        if metadata.get("langgraph_node") not in {"input_blocked", "reviewed_response"}:
-            continue
-        text = _text_from_content(getattr(chunk, "content", ""))
-        if text:
-            yield text
+    result = graph.invoke(inputs, config)
+    answer = _text_from_content(result["messages"][-1].content)
+    for offset in range(0, len(answer), 32):
+        yield answer[offset:offset + 32]
 
 
 def reply(graph, user_message: str, thread_id: str, language_name: str) -> str:

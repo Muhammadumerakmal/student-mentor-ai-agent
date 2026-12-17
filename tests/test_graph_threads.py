@@ -219,15 +219,12 @@ def test_output_reviewer_failure_returns_controlled_response():
 
 
 def test_stream_never_yields_unreviewed_agent_chunks():
-    class Chunk:
-        def __init__(self, content):
-            self.content = content
-
     class StreamGraph:
-        def stream(self, inputs, config, stream_mode):
-            yield Chunk("unchecked"), {"langgraph_node": "agent"}
-            yield Chunk(" answer"), {"langgraph_node": "agent"}
-            yield Chunk("reviewed answer"), {"langgraph_node": "reviewed_response"}
+        def invoke(self, inputs, config):
+            return {"messages": [AIMessage(content="reviewed answer")]}
+
+        def stream(self, *args, **kwargs):
+            raise AssertionError("Reviewer and draft chunks must not be streamed")
 
     assert "".join(graph_module.stream_reply(
         StreamGraph(), "hi", "stream", "English"

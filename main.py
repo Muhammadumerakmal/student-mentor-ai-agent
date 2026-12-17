@@ -16,9 +16,10 @@ if not api_key:
 
 # Initialize Gemini
 model = init_chat_model(
-    "google_genai:gemini-3.5-flash",
+    "google_genai:gemini-3.5-flash-lite",
     api_key=api_key,
-    temperature=0.3
+    timeout=60,
+    max_retries=0,
 )
 
 
@@ -27,7 +28,7 @@ def ask_gemini(prompt, max_retries=5):
     for attempt in range(max_retries):
         try:
             response = model.invoke(prompt)
-            return response.content
+            return response.text
 
         except Exception as error:
             error_message = str(error)
