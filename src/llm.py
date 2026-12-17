@@ -143,7 +143,7 @@ def invoke_with_retry(
             sleep_func(delay)
 
     # Unreachable because the loop either returns or raises, but keeps type
-    # checkers happy.
+    # checkers happy.4
     raise RuntimeError("Retry loop exited unexpectedly") from last_error
 
 
