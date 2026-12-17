@@ -4,6 +4,7 @@ import streamlit as st
 
 from src import graph as graph_module, language
 from src import llm
+from src.tools.study_tools import course_schedule, define_term, study_hours
 from src.validation import validate_user_input
 
 
@@ -15,7 +16,9 @@ def _get_mentor_graph():
     across Streamlit reruns, but a restart creates a fresh one. That matches
     the "short-term memory only" requirement.
     """
-    return graph_module.build_graph()
+    return graph_module.build_graph(
+        tools=[course_schedule, define_term, study_hours]
+    )
 
 
 def render() -> None:

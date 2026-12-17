@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from src import llm
 from src.models import GuardrailVerdict
+
+logger = logging.getLogger(__name__)
 
 
 class GuardrailReviewError(RuntimeError):
@@ -110,6 +113,11 @@ def review(
             return result
         return GuardrailVerdict.model_validate(result)
     except Exception as error:
+        logger.warning(
+            "Safety review failed: %s (status=%s)",
+            type(error).__name__,
+            getattr(error, "status_code", None),
+        )
         raise GuardrailReviewError("The safety review could not be completed.") from error
 
 
