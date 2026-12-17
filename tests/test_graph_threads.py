@@ -1,7 +1,7 @@
 """Offline tests for LangGraph input/output review boundaries."""
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from src import graph as graph_module, guardrails, llm
@@ -238,6 +238,31 @@ def test_only_requested_tools_are_bound():
     mentor = FakeMentor()
     graph_module.build_graph(model=mentor, tools=[calculator_tool])
     assert mentor.bound_tools == [calculator_tool]
+
+
+def test_tool_call_discards_unreviewed_attached_text():
+    class ToolCallingMentor(FakeMentor):
+        def invoke(self, messages):
+            return AIMessage(
+                content="Unreviewed text must not be exposed.",
+                tool_calls=[
+                    {
+                        "name": "calculator",
+                        "args": {"expression": "2 + 2"},
+                        "id": "call-1",
+                        "type": "tool_call",
+                    }
+                ],
+            )
+
+    mentor = ToolCallingMentor()
+    node = graph_module._make_agent_node([mentor], FakeReviewer([]))
+    result = node(
+        {"messages": [HumanMessage(content="What is 2 + 2?")], "language": "English"}
+    )
+    tool_call = result["messages"][0]
+    assert tool_call.content == ""
+    assert tool_call.tool_calls[0]["name"] == "calculator"
 
 
 def test_empty_thread_id_is_rejected_and_missing_api_key_is_reported(monkeypatch):

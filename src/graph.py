@@ -67,7 +67,10 @@ def _make_agent_node(bound_models, reviewer):
             try:
                 response = model.invoke(messages)
                 if getattr(response, "tool_calls", None):
-                    return {"messages": [response]}
+                    # Tool-call messages are an internal control signal. A model
+                    # may attach unreviewed prose to one, so never pass that
+                    # prose through the graph's streamed output channel.
+                    return {"messages": [response.model_copy(update={"content": ""})]}
                 language = state.get("language", "English")
                 try:
                     verdict = guardrails.review(
