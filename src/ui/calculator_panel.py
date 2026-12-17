@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from src import language
+from src import guardrails, language, llm
 from src.tools.calculator import CalculatorError, format_result, safe_evaluate
 from src.validation import validate_user_input
 
@@ -21,6 +21,30 @@ def render() -> None:
         is_valid, cleaned = validate_user_input(expression)
         if not is_valid:
             st.warning(cleaned)
+            return
+
+        try:
+            verdict = guardrails.review(
+                llm.get_model(),
+                "input",
+                cleaned,
+                language_name=selected_language,
+                task_context="evaluating a student math expression",
+            )
+        except llm.MissingAPIKeyError as error:
+            st.error(str(error))
+            return
+        except guardrails.GuardrailReviewError:
+            st.error(guardrails.review_message(selected_language))
+            return
+
+        if verdict.verdict != "ALLOW":
+            message = (
+                guardrails.blocked_message(selected_language)
+                if verdict.verdict == "BLOCK"
+                else guardrails.uncertain_message(selected_language)
+            )
+            st.warning(message)
             return
 
         try:
