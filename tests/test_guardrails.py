@@ -83,6 +83,21 @@ def test_malformed_reviewer_result_fails_closed():
         guardrails.review(reviewer, "input", "school question")
 
 
+def test_review_falls_back_when_a_reviewer_candidate_fails():
+    unavailable = FakeReviewer(error=RuntimeError("503 unavailable"))
+    fallback = FakeReviewer(
+        GuardrailVerdict(verdict="ALLOW", rationale="fallback reviewer")
+    )
+
+    result = guardrails.review(
+        [unavailable, fallback], "input", "Explain fractions"
+    )
+
+    assert result.verdict == "ALLOW"
+    assert unavailable.messages is not None
+    assert fallback.messages is not None
+
+
 @pytest.mark.parametrize(
     "error", [TimeoutError("Gemini timed out"), RuntimeError("429 rate limit")]
 )

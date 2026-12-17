@@ -129,10 +129,10 @@ def build_graph(model=None, models=None, tools=None, checkpointer=None, reviewer
     bound_models = [one.bind_tools(tools) for one in models]
 
     builder = StateGraph(MentorState)
-    reviewer_model = reviewer or models[0]
-    builder.add_node("input_review", _make_input_review_node(reviewer_model))
+    reviewer_models = [reviewer] if reviewer is not None else models
+    builder.add_node("input_review", _make_input_review_node(reviewer_models))
     builder.add_node("input_blocked", _blocked_input_node)
-    builder.add_node("reviewed_response", _make_agent_node(bound_models, reviewer_model))
+    builder.add_node("reviewed_response", _make_agent_node(bound_models, reviewer_models))
     builder.add_edge(START, "input_review")
     builder.add_conditional_edges(
         "input_review", _input_route,

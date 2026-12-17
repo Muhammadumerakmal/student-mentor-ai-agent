@@ -6,6 +6,7 @@ import json
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from src import llm
 from src.models import GuardrailVerdict
 
 
@@ -73,7 +74,11 @@ def review(
 ) -> GuardrailVerdict:
     """Run a model-based review and fail closed on provider/schema errors."""
     try:
-        structured_reviewer = model.with_structured_output(GuardrailVerdict)
+        reviewers = model if isinstance(model, (list, tuple)) else [model]
+        structured_reviewers = [
+            reviewer.with_structured_output(GuardrailVerdict)
+            for reviewer in reviewers
+        ]
         payload = json.dumps(
             {
                 "protected_policy_context": protected_context if stage == "output" else "",
@@ -97,7 +102,10 @@ def review(
                 )
             ),
         ]
-        result = structured_reviewer.invoke(messages)
+        if len(structured_reviewers) == 1:
+            result = structured_reviewers[0].invoke(messages)
+        else:
+            result = llm.invoke_with_fallback(structured_reviewers, messages)
         if isinstance(result, GuardrailVerdict):
             return result
         return GuardrailVerdict.model_validate(result)
